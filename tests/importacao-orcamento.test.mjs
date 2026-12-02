@@ -50,12 +50,12 @@ test('serial repetido na planilha tira todas as ocorrencias e trava o lote', () 
     ['S2', 'NF', '10', 'x', 'SIM', 'NAO', 'NOVO', 'Tela: 10', '', '', '', ''],
     ['', 'NF', '10', 'x', 'SIM', 'NAO', 'NOVO', '', '', '', '', '']
   ]);
-  // Serial em branco nao e erro nem duplicidade: a peca recebe identificador no envio.
-  assert.deepEqual(itens.map((i) => [i.serial, Boolean(i.serialGerado)]), [['', true], ['S2', false], ['', true]]);
-  const repetido = 'Serial S1 repetido nas linhas 2, 3. Cada serial só pode aparecer uma vez na planilha.';
+  // Serial em branco sem ID unico nao e duplicidade, mas bloqueia o item (precisa do ID unico).
+  assert.deepEqual(itens.map((i) => [i.serial, itemBloqueado(i)]), [['', true], ['S2', false], ['', true]]);
+  const repetido = 'Serial S1 repetido nas linhas 2, 3. Cada peça só pode aparecer uma vez na planilha.';
   assert.deepEqual(errosLinha, [{ linha: 2, mensagem: repetido }, { linha: 3, mensagem: repetido }]);
   assert.deepEqual(seriaisRepetidos, [{ serial: 'S1', linhas: [2, 3] }]);
-  assert.deepEqual(inconsistenciasDoLote(itens, errosLinha).map((i) => [i.titulo, i.linhas]), [['Serial repetido na planilha', [2, 3]]]);
+  assert.deepEqual(inconsistenciasDoLote(itens, errosLinha).map((i) => [i.titulo, i.linhas]), [['Serial ou ID único repetido na planilha', [2, 3]], ['Sem serial e sem ID único', [4, 6]]]);
   assert.deepEqual(seriaisDuplicados(itens), []);
   assert.deepEqual(seriaisDuplicados([{ serial: 'AB-1' }, { serial: 'ab1' }, { serial: 'C' }]), [{ serial: 'AB-1', linhas: [1, 2] }]);
 });
@@ -126,7 +126,7 @@ test('foto so e exigida em avaria estetica; defeito funcional fica opcional', ()
   }
 });
 
-test('0, SEM SERIAL, S/ SERIAL e S/SERIAL viram serial gerado', () => {
+test('0, SEM SERIAL, S/ SERIAL e S/SERIAL contam como sem serial e pedem o ID unico', () => {
   const marcadores = ['0', '000', 'SEM SERIAL', 'sem serial', 'S/ SERIAL', 'S/SERIAL'];
   const { itens, errosLinha } = interpretarPlanilhaOrcamento([
     CABECALHO,
@@ -136,7 +136,7 @@ test('0, SEM SERIAL, S/ SERIAL e S/SERIAL viram serial gerado', () => {
   assert.equal(itens.length, marcadores.length);
   for (const item of itens) {
     assert.equal(item.serial, '');
-    assert.equal(item.serialGerado, true);
+    assert.ok(item.pendencias.some((p) => p.campo === 'idUnico' && p.bloqueia));
   }
 });
 
@@ -211,8 +211,10 @@ test('lancamento manual usa as mesmas regras da planilha (sem UUID)', () => {
 
   const semSerial = interpretarItemManual({ notaFiscal: 'NF', codigo: '1', defeitoEncontrado: 'a', defeitoFuncional: 'SIM', garantia: 'SIM', avariaEstetica: 'NAO', tipoOrc: 'NOVO' }).item;
   assert.equal(semSerial.serial, '');
-  assert.equal(semSerial.serialGerado, true);
-  assert.equal(itemBloqueado(semSerial), false);
+  assert.equal(itemBloqueado(semSerial), true, 'sem serial e sem ID unico bloqueia');
+  const comId = interpretarItemManual({ idUnico: '12.345-6', notaFiscal: 'NF', codigo: '1', defeitoEncontrado: 'a', defeitoFuncional: 'SIM', garantia: 'SIM', avariaEstetica: 'NAO', tipoOrc: 'NOVO' }).item;
+  assert.equal(comId.idUnico, '123456');
+  assert.equal(itemBloqueado(comId), false);
   assert.ok(interpretarItemManual({}).erro);
 
   // No lancamento manual a avaria estetica e obrigatoria (mesma regra da planilha nova).
@@ -251,4 +253,26 @@ test('planilha antiga (sem a coluna Avaria estetica) continua: avaria pelo defei
   assert.equal(itens[0].avaria, true);
   assert.equal(itens[0].avariaEstetica, undefined);
   assert.equal(itemBloqueado(itens[0]), false);
+});
+
+test('coluna ID unico: sem serial exige o ID, vai no uuid do cadastro e nao pode repetir', () => {
+  const { chaveIdentificacao } = compiled.exports;
+  const CAB = ['Serial', 'ID único (se não tiver serial)', ...CABECALHO.slice(1)];
+  const linha = (serial, id) => [serial, id, 'NF', '10', 'NAO LIGA', 'SIM', 'NAO', 'NOVO', 'Tampa: 10', '', '', '', ''];
+  const { itens, errosLinha } = interpretarPlanilhaOrcamento([
+    CAB, linha('', '111'), linha('', '222'), linha('', '222'), linha('', 'abc'), linha('S9', ''), linha('', '')
+  ]);
+  assert.deepEqual(errosLinha.map((e) => e.linha), [3, 4]);
+  assert.match(errosLinha[0].mensagem, /ID único 222 repetido/);
+  const [a, invalido, comSerial, vazio] = itens;
+  assert.equal(a.idUnico, '111');
+  assert.equal(itemBloqueado(a), false);
+  assert.equal(montarItemCadastro({ ...a, produto: { uuid: '999' } }, 'P1').uuid, '111');
+  assert.equal(montarItemCadastro({ ...a, serial: '' }, 'P1').serial, '');
+  assert.ok(invalido.pendencias.some((p) => p.campo === 'idUnico' && /inválido/.test(p.mensagem)));
+  assert.equal(itemBloqueado(comSerial), false);
+  assert.ok(vazio.pendencias.some((p) => p.campo === 'idUnico' && p.bloqueia));
+  assert.equal(chaveIdentificacao({ serial: '', uuid: '111' }), chaveIdentificacao(a));
+  assert.notEqual(chaveIdentificacao({ serial: '111' }), chaveIdentificacao({ serial: '', idUnico: '111' }));
+  assert.deepEqual(seriaisDuplicados([{ serial: '', idUnico: '5' }, { serial: '', idUnico: '5' }]), [{ serial: 'ID único 5', linhas: [1, 2] }]);
 });

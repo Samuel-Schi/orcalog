@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { oracleApi, ORACLE_ENDPOINTS, parseMaybeJson } from '../lib/oracle';
 import { buildRomaneioPrintDocument } from '../lib/romaneioPrintTemplate';
-import { gerarQrRomaneioSvg } from '../lib/romaneioQr';
+import { gerarQrProtocoloSvg, gerarQrRomaneioSvg } from '../lib/romaneioQr';
 import { agruparPorClassificacao, tituloGrupo } from '../lib/romaneioClassificacao';
 
 type RomaneioItem = {
@@ -222,17 +222,22 @@ const Romaneio = () => {
   const imprimir = async (protocolo: string, itens: RomaneioItem[], criadoEm?: string) => {
     if (imprimindo) return;
     setImprimindo(protocolo);
-    // QR por item: o Recebimento PA do RMS bipa e puxa serial, linha e classificacao.
-    const itensComQr = await Promise.all(
-      itens.map(async (item) => ({
-        ...item,
-        qrSvg: await gerarQrRomaneioSvg(item.protocolo || protocolo, item.serial).catch(() => '')
-      }))
-    ).finally(() => setImprimindo(null));
+    // QR do romaneio (cabecalho): o Recebimento PA do RMS traz todos os itens do lote.
+    // QR por item: abre o mesmo romaneio com o item ja selecionado.
+    const [qrRomaneioSvg, itensComQr] = await Promise.all([
+      gerarQrProtocoloSvg(protocolo).catch(() => ''),
+      Promise.all(
+        itens.map(async (item) => ({
+          ...item,
+          qrSvg: await gerarQrRomaneioSvg(item.protocolo || protocolo, item.serial).catch(() => '')
+        }))
+      )
+    ]).finally(() => setImprimindo(null));
     const documento = buildRomaneioPrintDocument({
       protocolo,
       criadoEm: formatDateTime(criadoEm),
-      items: itensComQr
+      items: itensComQr,
+      qrRomaneioSvg
     });
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';

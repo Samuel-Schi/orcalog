@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import { oracleApi, ORACLE_ENDPOINTS, parseMaybeJson } from '../lib/oracle';
 import { ErroImportacao, validarArquivoExcel } from '../lib/importacaoProdutos';
 import {
-  baixarIdentificadoresGerados,
   baixarModeloOrcamento,
   consultarProdutosOrcamento,
   serialExibido,
@@ -653,16 +652,9 @@ const ImportarOrcamento = () => {
                   {itens.some((item) => item.linkDrive) && ` Fotos e vídeos de ${itens.filter((item) => item.linkDrive).length} produto(s) enviados para o banco.`}
                   {concluido.comFoto > 0 && ` ${concluido.comFoto} item(ns) com avaria sem foto aguardam a foto em Lançar Orçamentos.`}
                   {concluido.fotosNaoEnviadas > 0 && ` Não foi possível enviar as fotos de ${concluido.fotosNaoEnviadas} produto(s) para o banco (${concluido.erroDrive}); os itens foram salvos mesmo assim.`}
-                  {itens.some((item) => item.serialGerado) && ` ${itens.filter((item) => item.serialGerado).length} peça(s) sem serial receberam identificador: baixe a lista e etiquete as peças.`}
                   {' '}Finalize o lote em Meus Envios para mandar para aprovação.
                 </span>
               </div>
-              {itens.some((item) => item.serialGerado && item.serial) && (
-                <button className="imp-btn imp-btn-ghost" type="button"
-                  onClick={() => { baixarIdentificadoresGerados(itens, concluido.protocolo).catch(() => setErroEnvio('Não foi possível gerar a lista de identificadores.')); }}>
-                  <i className="material-icons">qr_code_2</i> Baixar identificadores
-                </button>
-              )}
               <button className="imp-btn imp-btn-success" type="button" onClick={() => navigate('/meus-envios')}>
                 <i className="material-icons">list_alt</i> Ir para Meus Envios
               </button>
@@ -764,7 +756,7 @@ const ImportarOrcamento = () => {
                         ))}
                       </td>
                       <td>{item.linha}</td>
-                      {celula(item, 'serial', serialExibido(item))}
+                      {celula(item, item.serial ? 'serial' : 'idUnico', serialExibido(item))}
                       {celula(item, 'notaFiscal', item.notaFiscal)}
                       {celula(item, 'codigo', item.codigo)}
                       <td className={pendenciasDe(item, 'codigo').length ? 'importacao-orc-celula-erro' : undefined}>{item.produto?.descricao || '-'}</td>
@@ -777,7 +769,7 @@ const ImportarOrcamento = () => {
                       </td>
                       <td className="imp-total">{formatCurrency(item.total)}</td>
                       <td>
-                        <EvidenciasItem arquivos={item.evidencias || []} recomendado={item.avaria} linkDrive={item.linkDrive} serial={item.serial || `sem serial (linha ${item.linha})`}
+                        <EvidenciasItem arquivos={item.evidencias || []} recomendado={item.avaria} linkDrive={item.linkDrive} serial={serialExibido(item) || `sem serial (linha ${item.linha})`}
                           desabilitado={enviando || Boolean(concluido)} onChange={(arquivos) => anexarEvidencias(item, arquivos)} />
                       </td>
                     </tr>

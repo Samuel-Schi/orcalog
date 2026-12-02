@@ -1,9 +1,8 @@
 import { oracleApi, ORACLE_ENDPOINTS, parseMaybeJson } from './oracle';
-import { compactLookupValue, ErroImportacao, formatSerialValue } from './importacaoProdutos';
+import { ErroImportacao } from './importacaoProdutos';
 import {
-  AVISO_SEM_SERIAL,
+  chaveIdentificacao,
   inconsistenciasDoLote,
-  novaChaveItem,
   montarItemCadastro,
   montarValoresOrcamento,
   seriaisDuplicados,
@@ -196,41 +195,20 @@ const mensagemErroDrive = (error: unknown) => {
   return error instanceof Error ? error.message : 'Falha ao enviar as fotos para o banco.';
 };
 
-type PostarSerial = (body: Record<string, unknown>) => Promise<{ itens?: { chave?: string; codigo?: string }[] }>;
-const postarSerialPadrao: PostarSerial = async (body) =>
-  (await oracleApi.post(ORACLE_ENDPOINTS.gerarSerialPeca, body, { headers: { 'Content-Type': 'application/json' }, timeout: 30000 })).data;
-
 /**
- * Pede ao banco o identificador das pecas sem serial e o grava como serial do item (formato do portal).
- * O banco devolve sempre o mesmo codigo para a mesma chave do item no mesmo lote: repetir nao gera outro.
- */
-export const gerarIdentificadoresPeca = async (itens: ItemOrcamentoPlanilha[], base: Pick<DadosEnvio, 'protocolo' | 'paUsuario' | 'cnpj'>, postar: PostarSerial = postarSerialPadrao) => {
-  const semSerial = itens.filter((item) => !item.serial);
-  if (!semSerial.length) return;
-  semSerial.forEach((item) => { item.chaveItem ||= novaChaveItem(); item.serialGerado = true; });
-  const data = await postar({
-    cnpj: base.cnpj, protocolo: base.protocolo, paUsuario: base.paUsuario,
-    itens: semSerial.map((item) => ({ chave: item.chaveItem, notaFiscal: item.notaFiscal, codGemco: item.produto?.codGemco || item.codigo }))
-  });
-  const porChave = new Map((data?.itens || []).map((r) => [String(r.chave), String(r.codigo || '')]));
-  for (const item of semSerial) {
-    const codigo = porChave.get(item.chaveItem || '') || '';
-    if (!/^SSAT\d{8,}$/.test(codigo)) throw new Error('O banco não devolveu o identificador de todas as peças sem serial.');
-    item.serial = formatSerialValue(codigo);
-    item.pendencias = item.pendencias.filter((p) => p.mensagem !== AVISO_SEM_SERIAL);
-    item.pendencias.push({ campo: 'serial', mensagem: `Serial gerado: ${item.serial}. Etiquete a peça.`, bloqueia: false });
-  }
-};
-
-/**
- * Trava final do envio: lote vazio, serial repetido no lote ou qualquer pendencia que bloqueia.
+ * Trava final do envio: lote vazio, peca sem serial e sem ID unico, serial/ID repetido no lote
+ * ou qualquer pendencia que bloqueia.
  * A tela ja impede o clique, mas a regra vale aqui tambem para nenhum caminho enviar lote inconsistente.
  */
 export const validarLoteParaEnvio = (itens: ItemOrcamentoPlanilha[]) => {
   if (!itens.length) throw new ErroImportacao('O lote está vazio.');
+  const semIdentificacao = itens.filter((item) => !chaveIdentificacao(item));
+  if (semIdentificacao.length) {
+    throw new ErroImportacao(`Envio bloqueado: ${semIdentificacao.length} peça(s) sem serial e sem ID único (linha ${semIdentificacao.map((i) => i.linha).join(', ')}). Informe o ID único.`);
+  }
   const repetidos = seriaisDuplicados(itens);
   if (repetidos.length) {
-    throw new ErroImportacao(`Envio bloqueado: serial repetido no lote (${repetidos.map((r) => r.serial).join(', ')}). Cada serial só pode aparecer uma vez.`);
+    throw new ErroImportacao(`Envio bloqueado: serial ou ID único repetido no lote (${repetidos.map((r) => r.serial).join(', ')}). Cada peça só pode aparecer uma vez.`);
   }
   const inconsistencias = inconsistenciasDoLote(itens);
   if (inconsistencias.length) {
@@ -247,19 +225,10 @@ export const enviarLoteOrcamento = async (
   itens: ItemOrcamentoPlanilha[],
   base: DadosEnvio,
   onEtapa: (etapa: string) => void,
-  envioEvidencias: typeof enviarEvidenciasDrive = enviarEvidenciasDrive,
-  gerarIds: typeof gerarIdentificadoresPeca = gerarIdentificadoresPeca
+  envioEvidencias: typeof enviarEvidenciasDrive = enviarEvidenciasDrive
 ): Promise<ResultadoEnvio> => {
   validarLoteParaEnvio(itens);
   const { protocolo, paUsuario, cnpj } = base;
-
-  // 0. Peca sem serial recebe o identificador unico do banco (o mesmo em "Tentar novamente").
-  if (itens.some((item) => !item.serial)) {
-    onEtapa('Gerando identificadores das peças sem serial...');
-    await gerarIds(itens, base);
-    const repetidos = seriaisDuplicados(itens);
-    if (repetidos.length) throw new ErroImportacao(`Envio bloqueado: o identificador ${repetidos[0].serial} já está em outra linha do lote.`);
-  }
   const cadastros = new Map(itens.map((item) => [item, montarItemCadastro(item, protocolo)]));
 
   // 1. Cadastra o lote. Reenviar os mesmos itens nao duplica.
@@ -268,21 +237,22 @@ export const enviarLoteOrcamento = async (
     headers: { 'Content-Type': 'application/json' }
   });
 
-  // 2. Busca os IDs gerados pelo banco para cada serial.
+  // 2. Busca os IDs gerados pelo banco para cada peca (pelo serial ou, sem serial, pelo ID unico).
   onEtapa('Conferindo os itens cadastrados...');
   const res = await oracleApi.get(ORACLE_ENDPOINTS.getLancamentoDraftsSupabase, {
     params: { paUsuario, _ts: Date.now() },
     headers: { 'Cache-Control': 'no-cache', Pragma: 'no-cache' }
   });
-  const idPorSerial = new Map<string, number>();
+  const idPorChave = new Map<string, number>();
   (Array.isArray(res.data) ? res.data : []).forEach((row: { oracle_item_id?: unknown; payload?: Record<string, unknown> }) => {
     if (row?.payload?.protocolo !== protocolo) return;
     const id = Number(row.oracle_item_id);
-    if (id) idPorSerial.set(compactLookupValue(String(row.payload.serial || '')), id);
+    const chave = chaveIdentificacao({ serial: String(row.payload.serial || ''), uuid: String(row.payload.uuid || '') });
+    if (id && chave) idPorChave.set(chave, id);
   });
   // Itens ausentes ja foram salvos numa tentativa anterior (sairam de RASCUNHO).
   const pendentes = itens
-    .map((item) => ({ item, id: idPorSerial.get(compactLookupValue(item.serial)) }))
+    .map((item) => ({ item, id: idPorChave.get(chaveIdentificacao(item)) }))
     .filter((entrada): entrada is { item: ItemOrcamentoPlanilha; id: number } => Boolean(entrada.id));
 
   // 3. Evidencias anexadas na conferencia vao para o Drive (uma pasta por produto).
@@ -298,7 +268,7 @@ export const enviarLoteOrcamento = async (
     try {
       // Todas as evidencias do lote na mesma pasta do protocolo; o nome do arquivo diz o produto.
       item.linkDrive = await envioEvidencias(item.evidencias || [],
-        { nome: nomePastaProtocolo(protocolo), prefixoArquivo: prefixoArquivoProduto(item.serial, cadastro?.codGemco || '') },
+        { nome: nomePastaProtocolo(protocolo), prefixoArquivo: prefixoArquivoProduto(item.serial || (item.idUnico ? `ID${item.idUnico}` : ''), cadastro?.codGemco || '') },
         (enviados, total) => onEtapa(`Enviando fotos e vídeos para o banco: produto ${indice + 1} de ${comEvidencia.length} (${enviados}/${total} arquivos)...`));
     } catch (error) {
       fotosNaoEnviadas += 1;
@@ -337,7 +307,7 @@ export const enviarLoteOrcamento = async (
       protocolo,
       paUsuario,
       cnpj,
-      payload: { ...montarValoresOrcamento(item), protocolo, serial: item.serial, status: 0 }
+      payload: { ...montarValoresOrcamento(item), protocolo, serial: item.serial, uuid: cadastros.get(item)?.uuid, status: 0 }
     }, { headers: { 'Content-Type': 'application/json' } });
   }
 

@@ -23,6 +23,7 @@ const LINHAS_MODELO = 300;
 
 type Campo =
   | 'serial'
+  | 'idUnico'
   | 'notaFiscal'
   | 'codigo'
   | 'defeitoEncontrado'
@@ -40,6 +41,7 @@ type CampoItem = 'codigo' | 'defeitoEncontrado' | 'defeitoFuncional' | 'garantia
 
 const COLUNAS: Record<Campo, { rotulo: string; aliases: string[]; largura: number }> = {
   serial: { rotulo: 'Serial', aliases: ['numerodeserie', 'numeroserie', 'serialnumber', 'sn'], largura: 18 },
+  idUnico: { rotulo: 'ID único (se não tiver serial)', aliases: ['idunico', 'uuid', 'id'], largura: 22 },
   notaFiscal: { rotulo: 'Nota fiscal', aliases: ['notafiscal', 'nf', 'nota', 'numeronf', 'numeronotafiscal', 'nfe'], largura: 18 },
   codigo: { rotulo: 'Gemco ou Código de barras', aliases: ['gemco', 'codgemco', 'codigogemco', 'ean', 'codigodebarras', 'codbarras'], largura: 24 },
   defeitoEncontrado: { rotulo: 'Defeito encontrado', aliases: ['defeito'], largura: 30 },
@@ -55,11 +57,11 @@ const COLUNAS: Record<Campo, { rotulo: string; aliases: string[]; largura: numbe
 };
 
 const CAMPOS = Object.keys(COLUNAS) as Campo[];
-// Avaria estetica e opcional no cabecalho: planilha antiga (sem a coluna) continua valendo e
-// a avaria e deduzida pelo texto do defeito, como antes.
-const CAMPOS_OBRIGATORIOS = CAMPOS.filter((campo) => campo !== 'avariaEstetica');
+// Avaria estetica e ID unico sao opcionais no cabecalho: planilha antiga (sem a coluna) continua valendo.
+// Sem a coluna de ID unico, linha sem serial fica bloqueada (nao ha como identificar a peca).
+const CAMPOS_OBRIGATORIOS = CAMPOS.filter((campo) => campo !== 'avariaEstetica' && campo !== 'idUnico');
 const CAMPOS_ITEM: CampoItem[] = ['codigo', 'defeitoEncontrado', 'defeitoFuncional', 'garantia', 'tipoOrc'];
-const CAMPOS_TEXTO_MODELO: Campo[] = ['serial', 'notaFiscal', 'codigo'];
+const CAMPOS_TEXTO_MODELO: Campo[] = ['serial', 'idUnico', 'notaFiscal', 'codigo'];
 
 export const rotuloCampo = (campo: Campo) => COLUNAS[campo].rotulo;
 
@@ -78,7 +80,7 @@ export type ItemComValor = {
 };
 
 export type Pendencia = {
-  campo: CampoItem | 'serial' | 'notaFiscal' | 'valores' | 'padrao' | 'avariaEstetica';
+  campo: CampoItem | 'serial' | 'idUnico' | 'notaFiscal' | 'valores' | 'padrao' | 'avariaEstetica';
   mensagem: string;
   // Pendencia que bloqueia o envio; as demais sao apenas avisos.
   bloqueia: boolean;
@@ -87,11 +89,11 @@ export type Pendencia = {
 };
 
 export type ItemOrcamentoPlanilha = {
-  /** Vazio enquanto a peca sem serial nao recebeu o identificador (gerado no envio). */
+  /** Serial Number de fabrica; vazio = peca sem serial (entao o ID unico e obrigatorio). */
   serial: string;
-  /** true = peca sem Serial Number de fabrica; o serial e o identificador gerado pelo banco. */
-  serialGerado?: boolean;
-  /** Chave fixa do item no lote (liga o identificador gerado a este item, inclusive em "Tentar novamente"). */
+  /** ID unico da peca (so digitos). Obrigatorio quando nao ha serial; vai no campo uuid do cadastro. */
+  idUnico: string;
+  /** Chave fixa do item na tela (key do React). */
   chaveItem?: string;
   notaFiscal: string;
   linha: number;
@@ -124,15 +126,26 @@ export type ItemOrcamentoPlanilha = {
   pecasPadronizadas?: { chave: string; original: string; canonico: string; desfeita?: boolean }[];
 };
 
-export const AVISO_SEM_SERIAL = 'Sem serial: um SSAT-… é gerado no envio. Etiquete a peça.';
+export const AVISO_SEM_SERIAL_SEM_ID = 'Sem serial: informe o ID único da peça.';
 
-/** Chave fixa do item no lote; o identificador gerado para peca sem serial fica preso a ela. */
+/** Chave fixa do item na tela. */
 export const novaChaveItem = () =>
   globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
-/** Serial do produto para exibir: o identificador gerado ou o aviso de que sera gerado no envio. */
-export const serialExibido = (item: Pick<ItemOrcamentoPlanilha, 'serial' | 'serialGerado'>) =>
-  item.serial || (item.serialGerado ? 'Gerado no envio' : '');
+/** ID unico como o cadastro grava: so digitos. */
+export const normalizarIdUnico = (valor: unknown) => textoCelula(valor).replace(/\D/g, '');
+
+/** Serial para exibir: o de fabrica ou, sem ele, o ID unico. */
+export const serialExibido = (item: Pick<ItemOrcamentoPlanilha, 'serial' | 'idUnico'>) =>
+  item.serial || (item.idUnico ? `ID único ${item.idUnico}` : '');
+
+/** Identificacao do item no lote: serial ou, sem serial, o ID unico (prefixado para nao colidir). */
+export const chaveIdentificacao = (item: { serial?: string; idUnico?: string; uuid?: string }) => {
+  const serial = compactLookupValue(item.serial || '');
+  if (serial) return `S:${serial}`;
+  const id = String(item.idUnico ?? item.uuid ?? '').replace(/\D/g, '');
+  return id ? `U:${id}` : '';
+};
 
 export const AVISO_AVARIA_SEM_FOTO = 'Avaria sem foto: anexe em Evidências. Sem foto, vai como rascunho.';
 export const AVISO_AVARIA_FOTO_OBRIGATORIA = 'Avaria estética: foto obrigatória. Anexe em Evidências.';
@@ -241,14 +254,16 @@ export const interpretarPlanilhaOrcamento = (rows: unknown[][], primeiraLinha = 
     melhor.indices[campo] === undefined ? '' : textoCelula((row || [])[melhor.indices[campo] as number]);
   const temColunaAvaria = melhor.indices.avariaEstetica !== undefined;
 
-  // Duplicidade so dentro da planilha: o mesmo serial nao pode aparecer duas vezes no arquivo.
-  // TODAS as ocorrencias ficam de fora (nao da para saber qual linha e a certa).
-  const linhasPorSerial = new Map<string, number[]>();
+  // Duplicidade so dentro da planilha: o mesmo serial (ou, sem serial, o mesmo ID unico) nao pode
+  // aparecer duas vezes no arquivo. TODAS as ocorrencias ficam de fora (nao da para saber qual linha e a certa).
+  const identificacao = (row: unknown[] | undefined) => ({
+    serial: formatSerialValue(celulaTexto(row, 'serial')),
+    idUnico: normalizarIdUnico(celulaTexto(row, 'idUnico'))
+  });
+  const linhasPorChave = new Map<string, number[]>();
   corpo.forEach((row, index) => {
-    const serial = formatSerialValue(celulaTexto(row, 'serial'));
-    if (!serial) return;
-    const chave = compactLookupValue(serial);
-    linhasPorSerial.set(chave, [...(linhasPorSerial.get(chave) || []), numeroLinha(index)]);
+    const chave = chaveIdentificacao(identificacao(row));
+    if (chave) linhasPorChave.set(chave, [...(linhasPorChave.get(chave) || []), numeroLinha(index)]);
   });
   const seriaisRepetidos: SerialRepetido[] = [];
 
@@ -258,17 +273,22 @@ export const interpretarPlanilhaOrcamento = (rows: unknown[][], primeiraLinha = 
     const texto = (campo: Campo) => celulaTexto(row, campo);
     if (CAMPOS.every((campo) => !texto(campo))) return;
 
-    // Serial em branco = peca sem Serial Number: recebe um identificador unico no envio do lote.
-    const serial = formatSerialValue(texto('serial'));
-    const linhasDoSerial = serial ? linhasPorSerial.get(compactLookupValue(serial)) || [] : [];
-    if (linhasDoSerial.length > 1) {
-      if (linhasDoSerial[0] === linha) seriaisRepetidos.push({ serial, linhas: linhasDoSerial });
-      errosLinha.push({ linha, mensagem: `Serial ${serial} repetido nas linhas ${linhasDoSerial.join(', ')}. Cada serial só pode aparecer uma vez na planilha.` });
+    // Serial em branco = peca sem Serial Number: o ID unico passa a ser obrigatorio.
+    const { serial, idUnico } = identificacao(row);
+    const linhasRepetidas = linhasPorChave.get(chaveIdentificacao({ serial, idUnico })) || [];
+    if (linhasRepetidas.length > 1) {
+      const rotulo = serial ? `Serial ${serial}` : `ID único ${idUnico}`;
+      if (linhasRepetidas[0] === linha) seriaisRepetidos.push({ serial: serial || idUnico, linhas: linhasRepetidas });
+      errosLinha.push({ linha, mensagem: `${rotulo} repetido nas linhas ${linhasRepetidas.join(', ')}. Cada peça só pode aparecer uma vez na planilha.` });
       return;
     }
 
     const pendencias: Pendencia[] = [];
-    if (!serial) pendencias.push({ campo: 'serial', mensagem: AVISO_SEM_SERIAL, bloqueia: false });
+    if (!serial && !idUnico) {
+      const digitado = texto('idUnico');
+      pendencias.push({ campo: 'idUnico', bloqueia: true,
+        mensagem: digitado ? `ID único "${digitado}" inválido: use só números.` : AVISO_SEM_SERIAL_SEM_ID });
+    }
     const campos = {} as Record<CampoItem, string>;
     CAMPOS_ITEM.forEach((campo) => {
       const valorTexto = texto(campo);
@@ -322,7 +342,7 @@ export const interpretarPlanilhaOrcamento = (rows: unknown[][], primeiraLinha = 
 
     itens.push({
       serial,
-      ...(serial ? {} : { serialGerado: true }),
+      idUnico,
       chaveItem: novaChaveItem(),
       notaFiscal,
       linha,
@@ -401,8 +421,8 @@ export const baixarModeloOrcamento = async () => {
 
   const instrucoes = utils.aoa_to_sheet([
     ['Como preencher'],
-    ['Uma linha por produto. O mesmo serial não pode aparecer em duas linhas.'],
-    ['Peça sem Serial Number: deixe o Serial em branco. O portal gera um identificador único no envio (SSAT-...).'],
+    ['Uma linha por produto. O mesmo serial (ou ID único) não pode aparecer em duas linhas.'],
+    ['Peça sem Serial Number: deixe o Serial em branco e preencha o ID único (só números). Sem serial e sem ID único, a linha não é enviada.'],
     ['Peças e acessórios: nome e valor (Display: 300), cada item separado por ponto e vírgula. Também aceita "Display 300" e itens em linhas separadas na célula.'],
     ['Mão de obra, embalagem e higienização: só o valor. Em branco vale zero.'],
     ['Não altere o cabeçalho da aba Orçamento.'],
@@ -410,6 +430,7 @@ export const baixarModeloOrcamento = async () => {
     ['Avaria estética: SIM = foto da avaria obrigatória (o lote não é enviado sem ela). NAO = foto opcional.'],
     [],
     ['Campo', 'Valores aceitos'],
+    [rotuloCampo('idUnico'), 'Só números. Obrigatório quando o Serial está em branco.'],
     [rotuloCampo('notaFiscal'), 'Número da nota fiscal (texto). Obrigatório.'],
     [rotuloCampo('defeitoFuncional'), 'SIM ou NAO'],
     [rotuloCampo('garantia'), 'SIM ou NAO'],
@@ -421,28 +442,13 @@ export const baixarModeloOrcamento = async () => {
     [],
     ['Exemplo'],
     CAMPOS.map(rotuloCampo),
-    ['ABC123456', '000123', '123456', 'Tela quebrada', 'SIM', 'NAO', 'SIM', 'NOVO', 'Display: 300; Flex: 50', '', 80, '', ''],
-    ['XYZ987654', '000456', '7891234567890', 'Não liga', 'SIM', 'NAO', 'NAO', 'SALDO A', 'Placa principal: 120,50', 'Controle remoto: 35', 60, 10, 15]
+    ['ABC123456', '', '000123', '123456', 'Tela quebrada', 'SIM', 'NAO', 'SIM', 'NOVO', 'Display: 300; Flex: 50', '', 80, '', ''],
+    ['', '20251234567', '000456', '7891234567890', 'Não liga', 'SIM', 'NAO', 'NAO', 'SALDO A', 'Placa principal: 120,50', 'Controle remoto: 35', 60, 10, 15]
   ]);
   instrucoes['!cols'] = [{ wch: 36 }, { wch: 60 }, ...CAMPOS.slice(2).map(() => ({ wch: 18 }))];
   utils.book_append_sheet(workbook, instrucoes, 'Instruções');
 
   writeFile(workbook, 'modelo-orcamento-posto.xlsx');
-};
-
-/** Planilha com os identificadores gerados no lote, para etiquetar as pecas sem serial. */
-export const baixarIdentificadoresGerados = async (itens: ItemOrcamentoPlanilha[], protocolo: string) => {
-  const gerados = itens.filter((item) => item.serialGerado && item.serial);
-  if (!gerados.length) return;
-  const { utils, writeFile } = await carregarXlsx();
-  const workbook = utils.book_new();
-  const sheet = utils.aoa_to_sheet([
-    ['Protocolo', 'Linha da planilha', 'Identificador (serial)', 'Nota fiscal', 'Gemco / EAN', 'Produto'],
-    ...gerados.map((item) => [protocolo, item.linha, item.serial, item.notaFiscal, item.codigo, item.produto?.descricao || ''])
-  ]);
-  sheet['!cols'] = [{ wch: 14 }, { wch: 16 }, { wch: 22 }, { wch: 16 }, { wch: 18 }, { wch: 40 }];
-  utils.book_append_sheet(workbook, sheet, 'Identificadores');
-  writeFile(workbook, `identificadores-${protocolo.replace(/[^A-Za-z0-9-]+/g, '_')}.xlsx`);
 };
 
 /** Completa descricao, fornecedor e linha pelo cadastro de produtos (Gemco ou EAN). */
@@ -482,13 +488,13 @@ export const consultarProdutosOrcamento = async (
 
 export const itemBloqueado = (item: ItemOrcamentoPlanilha) => item.pendencias.some((p) => p.bloqueia);
 
-/** Seriais que aparecem mais de uma vez na lista (ja normalizados), com as posicoes (1 = primeiro item). */
-export const seriaisDuplicados = (itens: Pick<ItemOrcamentoPlanilha, 'serial'>[]): SerialRepetido[] => {
+/** Seriais (ou IDs unicos, sem serial) que aparecem mais de uma vez na lista, com as posicoes (1 = primeiro item). */
+export const seriaisDuplicados = (itens: Pick<ItemOrcamentoPlanilha, 'serial' | 'idUnico'>[]): SerialRepetido[] => {
   const posicoes = new Map<string, { serial: string; linhas: number[] }>();
   itens.forEach((item, indice) => {
-    const chave = compactLookupValue(item.serial);
-    if (!chave) return; // peca sem serial: o identificador ainda sera gerado
-    const atual = posicoes.get(chave) || { serial: item.serial, linhas: [] };
+    const chave = chaveIdentificacao(item);
+    if (!chave) return; // sem serial e sem ID unico: ja bloqueado pela pendencia do item
+    const atual = posicoes.get(chave) || { serial: item.serial || `ID único ${item.idUnico}`, linhas: [] };
     atual.linhas.push(indice + 1);
     posicoes.set(chave, atual);
   });
@@ -496,7 +502,7 @@ export const seriaisDuplicados = (itens: Pick<ItemOrcamentoPlanilha, 'serial'>[]
 };
 
 const ROTULO_INCONSISTENCIA: Record<Pendencia['campo'], string> = {
-  serial: 'Serial', notaFiscal: 'Nota fiscal', codigo: 'Produto (Gemco / EAN)', defeitoEncontrado: 'Defeito encontrado',
+  serial: 'Serial', idUnico: 'Sem serial e sem ID único', notaFiscal: 'Nota fiscal', codigo: 'Produto (Gemco / EAN)', defeitoEncontrado: 'Defeito encontrado',
   defeitoFuncional: 'Defeito funcional', garantia: 'Garantia', avariaEstetica: 'Avaria estética', tipoOrc: 'Tipo Orc.', valores: 'Peças e valores',
   padrao: 'Peça sem padrão no catálogo'
 };
@@ -515,7 +521,7 @@ export const inconsistenciasDoLote = (itens: ItemOrcamentoPlanilha[], errosLinha
     if (!grupo.detalhes.includes(detalhe)) grupo.detalhes.push(detalhe);
     grupos.set(titulo, grupo);
   };
-  errosLinha.forEach((erro) => adicionar(/repetido/i.test(erro.mensagem) ? 'Serial repetido na planilha' : 'Linha não lida', erro.linha, erro.mensagem));
+  errosLinha.forEach((erro) => adicionar(/repetido/i.test(erro.mensagem) ? 'Serial ou ID único repetido na planilha' : 'Linha não lida', erro.linha, erro.mensagem));
   itens.forEach((item) => item.pendencias.filter((p) => p.bloqueia).forEach((p) => adicionar(ROTULO_INCONSISTENCIA[p.campo], item.linha, p.mensagem)));
   return [...grupos.values()].map((g) => ({ ...g, linhas: g.linhas.sort((a, b) => a - b) }));
 };
@@ -534,7 +540,8 @@ export const montarItemCadastro = (item: ItemOrcamentoPlanilha, protocolo: strin
   const ean = produto?.ean || '-';
   return {
     protocolo,
-    uuid: produto?.uuid.replace(/\D/g, '') || '-',
+    // ID unico informado pelo posto identifica a peca; sem ele, vale o do cadastro do produto.
+    uuid: item.idUnico || produto?.uuid.replace(/\D/g, '') || '-',
     ean,
     codBarras: ean,
     codGemco: compactLookupValue(produto?.codGemco || '') || item.codigo,

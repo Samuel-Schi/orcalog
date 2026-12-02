@@ -48,7 +48,6 @@ const createLocalSupabaseSyncPlugin = (env: Record<string, string>): Plugin => {
           '/lancamento_rascunho_supa/save': () => import('./netlify/functions/upsert-lancamento-draft-supabase'),
           '/item_padrao/decisao': () => import('./netlify/functions/item-padrao-decisao'),
           '/catalogo_qualidade': () => import('./netlify/functions/get-catalogo-qualidade'),
-          '/serial_gerado': () => import('./netlify/functions/gerar-serial-peca')
         };
         const carregarRota = rotasPosto[pathname as keyof typeof rotasPosto];
         if (carregarRota) {

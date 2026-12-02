@@ -32,11 +32,6 @@
   status = 200
   force = true
 
-[[redirects]]
-  from = "/serial_gerado"
-  to = "/.netlify/functions/gerar-serial-peca"
-  status = 200
-  force = true
 
 [[redirects]]
   from = "/item_padrao/decisao"

@@ -13,7 +13,6 @@ const FUNCOES: Record<string, () => Promise<Modulo>> = {
   'bet-user-inf': () => import('../netlify/functions/bet-user-inf.js'),
   'check-user': () => import('../netlify/functions/check-user.js'),
   'consulta-cnpj': () => import('../netlify/functions/consulta-cnpj.js'),
-  'gerar-serial-peca': () => import('../netlify/functions/gerar-serial-peca.js'),
   'get-catalogo-qualidade': () => import('../netlify/functions/get-catalogo-qualidade.js'),
   'get-envios-negociacoes-supabase': () => import('../netlify/functions/get-envios-negociacoes-supabase.js'),
   'get-envios-status-supabase': () => import('../netlify/functions/get-envios-status-supabase.js'),

@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { oracleApi, ORACLE_ENDPOINTS, parseMaybeJson } from '../lib/oracle';
 import { compactLookupValue, ErroImportacao, extrairProdutoApi, formatSerialValue, type ProdutoApi } from '../lib/importacaoProdutos';
 import {
-  baixarIdentificadoresGerados,
+  chaveIdentificacao,
   consultarProdutosOrcamento,
+  normalizarIdUnico,
   definirEvidencias,
   serialExibido,
   inconsistenciasDoLote,
@@ -37,13 +38,14 @@ import EvidenciasItem from '../components/EvidenciasItem';
 /*
  * Lancamento manual (opcional): um produto por vez, com os MESMOS campos e regras
  * da planilha de Importar Orcamento (serial, nota fiscal, Gemco/EAN, defeitos, pecas e valores).
- * Sem UUID: o item e identificado por serial + nota fiscal, como no Excel.
+ * O item e identificado pelo serial ou, sem serial, pelo ID unico (obrigatorio nesse caso).
  */
 
 type LinhaValor = { nome: string; valor: string };
 
 type Formulario = {
   serial: string;
+  idUnico: string;
   notaFiscal: string;
   codigo: string;
   defeitoEncontrado: string;
@@ -68,6 +70,7 @@ const linhaVazia = (): LinhaValor => ({ nome: '', valor: '' });
 
 const formularioVazio = (): Formulario => ({
   serial: '',
+  idUnico: '',
   notaFiscal: '',
   codigo: '',
   defeitoEncontrado: '',
@@ -96,6 +99,7 @@ const formularioDoItem = (item: ItemOrcamentoPlanilha): Formulario => {
   const valor = (v: number) => (v ? String(v).replace('.', ',') : '');
   return {
     serial: item.serial,
+    idUnico: item.idUnico,
     notaFiscal: item.notaFiscal,
     codigo: item.codigo,
     defeitoEncontrado: item.defeitoEncontrado,
@@ -288,6 +292,7 @@ const NovoOrcamento = () => {
     setPendenciasForm([]);
     const { item, erro } = interpretarItemManual({
       serial: form.serial,
+      idUnico: form.idUnico,
       notaFiscal: form.notaFiscal,
       codigo: form.codigo,
       defeitoEncontrado: form.defeitoEncontrado,
@@ -306,10 +311,11 @@ const NovoOrcamento = () => {
       serialRef.current?.focus();
       return;
     }
-    const chave = compactLookupValue(item.serial);
-    // Sem serial nao conflita: cada peca recebe o proprio identificador no envio.
-    if (chave && itens.some((i) => compactLookupValue(i.serial) === chave)) {
-      setPendenciasForm([`Serial ${item.serial} já está neste lote. Use um produto por serial.`]);
+    const chave = chaveIdentificacao(item);
+    if (chave && itens.some((i) => chaveIdentificacao(i) === chave)) {
+      setPendenciasForm([item.serial
+        ? `Serial ${item.serial} já está neste lote. Use um produto por serial.`
+        : `ID único ${item.idUnico} já está neste lote. Use um produto por ID único.`]);
       serialRef.current?.focus();
       return;
     }
@@ -545,11 +551,17 @@ const NovoOrcamento = () => {
 
         <div className="man-grid">
           <div className="imp-field c3">
-            <label htmlFor="man-serial" title="Peça sem Serial Number: deixe em branco e o portal gera um identificador único no envio.">{rotuloCampo('serial')}</label>
+            <label htmlFor="man-serial" title="Peça sem Serial Number: deixe em branco e informe o ID único.">{rotuloCampo('serial')}</label>
             <input id="man-serial" ref={serialRef} type="text" value={form.serial} disabled={bloqueado} placeholder="Bipe, digite ou deixe em branco se não tiver"
               onChange={(e) => set('serial', e.target.value)}
               onBlur={(e) => set('serial', formatSerialValue(e.target.value))}
               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); set('serial', formatSerialValue(e.currentTarget.value)); } }} />
+          </div>
+          <div className="imp-field c3">
+            <label htmlFor="man-id-unico" title="Obrigatório quando a peça não tem serial.">ID único {!formatSerialValue(form.serial) && <span className="imp-req">*</span>}</label>
+            <input id="man-id-unico" type="text" inputMode="numeric" value={form.idUnico} disabled={bloqueado}
+              placeholder={formatSerialValue(form.serial) ? 'Opcional (tem serial)' : 'Obrigatório sem serial'}
+              onChange={(e) => set('idUnico', normalizarIdUnico(e.target.value))} />
           </div>
           <div className="imp-field c3">
             <label htmlFor="man-nf">{rotuloCampo('notaFiscal')} <span className="imp-req">*</span></label>
@@ -730,7 +742,7 @@ const NovoOrcamento = () => {
                         ))}
                       </td>
                       <td>{indice + 1}</td>
-                      {campoCelula(item, 'serial', serialExibido(item))}
+                      {campoCelula(item, item.serial ? 'serial' : 'idUnico', serialExibido(item))}
                       {campoCelula(item, 'notaFiscal', item.notaFiscal)}
                       {campoCelula(item, 'codigo', item.codigo)}
                       <td>{item.produto?.descricao || '-'}</td>
@@ -741,7 +753,7 @@ const NovoOrcamento = () => {
                       <td>{valores.length ? valores.map((v) => <div key={v}>{v}</div>) : <span className="importacao-orc-vazio">sem valores</span>}</td>
                       <td className="imp-total">{formatCurrency(item.total)}</td>
                       <td>
-                        <EvidenciasItem arquivos={item.evidencias || []} recomendado={item.avaria} linkDrive={item.linkDrive} serial={item.serial || `sem serial (item ${indice + 1})`}
+                        <EvidenciasItem arquivos={item.evidencias || []} recomendado={item.avaria} linkDrive={item.linkDrive} serial={serialExibido(item) || `sem serial (item ${indice + 1})`}
                           desabilitado={bloqueado} onChange={(arquivos) => anexarEvidencias(indice, arquivos)} />
                       </td>
                       <td>
@@ -778,16 +790,9 @@ const NovoOrcamento = () => {
                 {itens.some((item) => item.linkDrive) && ` Fotos e vídeos de ${itens.filter((item) => item.linkDrive).length} produto(s) enviados para o banco.`}
                 {concluido.comFoto > 0 && ` ${concluido.comFoto} item(ns) com avaria sem foto aguardam a foto em Lançar Orçamentos.`}
                 {concluido.fotosNaoEnviadas > 0 && ` Não foi possível enviar as fotos de ${concluido.fotosNaoEnviadas} produto(s) para o banco (${concluido.erroDrive}); os itens foram salvos mesmo assim.`}
-                {itens.some((item) => item.serialGerado) && ` ${itens.filter((item) => item.serialGerado).length} peça(s) sem serial receberam identificador: baixe a lista e etiquete as peças.`}
                 {' '}Finalize o lote em Meus Envios para mandar para aprovação.
               </span>
             </div>
-            {itens.some((item) => item.serialGerado && item.serial) && (
-              <button className="imp-btn imp-btn-ghost" type="button"
-                onClick={() => { baixarIdentificadoresGerados(itens.map((item, i) => ({ ...item, linha: i + 1 })), concluido.protocolo).catch(() => setErroEnvio('Não foi possível gerar a lista de identificadores.')); }}>
-                <i className="material-icons">qr_code_2</i> Baixar identificadores
-              </button>
-            )}
             <button className="imp-btn imp-btn-ghost" type="button" onClick={novoLote}>
               <i className="material-icons">add</i> Novo lote
             </button>

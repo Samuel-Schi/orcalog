@@ -45,6 +45,8 @@ export const buildRomaneioPrintDocument = (input: {
   protocolo: string;
   criadoEm?: string;
   items: RomaneioPrintItem[];
+  /** SVG de gerarQrProtocoloSvg: o Recebimento PA lê e traz o romaneio inteiro. */
+  qrRomaneioSvg?: string;
 }) => {
   const first = input.items[0];
   const grupos = agruparPorClassificacao(input.items);
@@ -122,6 +124,22 @@ export const buildRomaneioPrintDocument = (input: {
       }
       .doc-number .value {
         font-size: 26px;
+      }
+      .doc-id {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .qr-romaneio {
+        text-align: center;
+        font-size: 9px;
+        color: #4b5563;
+      }
+      .qr-romaneio svg {
+        display: block;
+        width: 92px;
+        height: 92px;
+        margin: 0 auto 3px;
       }
       .box {
         border: 1px solid #64748b;
@@ -246,9 +264,12 @@ export const buildRomaneioPrintDocument = (input: {
           <div class="title">ROMANEIO</div>
           <div class="subtitle">Controle de itens em devolucao do lote</div>
         </div>
-        <div class="doc-number">
-          <div class="label">Nº</div>
-          <div class="value">${escapeHtml(input.protocolo)}</div>
+        <div class="doc-id">
+          <div class="doc-number">
+            <div class="label">Nº</div>
+            <div class="value">${escapeHtml(input.protocolo)}</div>
+          </div>
+          ${input.qrRomaneioSvg ? `<div class="qr-romaneio">${input.qrRomaneioSvg}<div>QR do romaneio</div></div>` : ''}
         </div>
       </div>
 

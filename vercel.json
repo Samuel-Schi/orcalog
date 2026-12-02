@@ -26,7 +26,6 @@
   ],
   "rewrites": [
     { "source": "/catalogo_qualidade", "destination": "/api/netlify?__fn=get-catalogo-qualidade" },
-    { "source": "/serial_gerado", "destination": "/api/netlify?__fn=gerar-serial-peca" },
     { "source": "/item_padrao/decisao", "destination": "/api/netlify?__fn=item-padrao-decisao" },
     { "source": "/item_padrao", "destination": "/api/netlify?__fn=get-item-padrao" },
     { "source": "/api-check-user", "destination": "/api/netlify?__fn=check-user" },
