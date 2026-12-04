@@ -2301,3 +2301,8 @@ body.dark-mode .catalogo-select-option.is-active { background: #34465f; color: #
 .pa-avisos-lista article p { margin: 6px 0; }
 .pa-avisos-lista article div { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px; }
 .pa-avisos-lista button { padding: 6px 10px; cursor: pointer; }
+
+/* Duvidas frequentes (rodape do menu) */
+.nav-item-duvidas i { color: #f4bf1a; }
+.mobile-topbar .mobile-duvidas { text-decoration: none; color: #f4bf1a; }
+.mobile-topbar .mobile-duvidas.active { background: rgba(255,255,255,0.1); }

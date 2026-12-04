@@ -33,7 +33,8 @@ const telas = {
   meusEnvios: comRecarga(() => import('./pages/MeusEnvios')),
   lancarOrcamentos: comRecarga(() => import('./pages/LancarOrcamentos')),
   romaneio: comRecarga(() => import('./pages/Romaneio')),
-  pagamentos: comRecarga(() => import('./pages/Pagamentos'))
+  pagamentos: comRecarga(() => import('./pages/Pagamentos')),
+  faq: comRecarga(() => import('./pages/Faq'))
 };
 const Cadastro = lazy(telas.cadastro);
 const NovoOrcamento = lazy(telas.novoOrcamento);
@@ -42,6 +43,7 @@ const MeusEnvios = lazy(telas.meusEnvios);
 const LancarOrcamentos = lazy(telas.lancarOrcamentos);
 const Romaneio = lazy(telas.romaneio);
 const Pagamentos = lazy(telas.pagamentos);
+const Faq = lazy(telas.faq);
 
 // Com o navegador ocioso, adianta o download das telas principais para a troca de menu ser imediata.
 let telasAdiantadas = false;
@@ -94,6 +96,7 @@ const App = () => {
         <Route path="/meus-envios" element={<MeusEnvios />} />
         <Route path="/romaneio" element={<Romaneio />} />
         <Route path="/pagamentos" element={<Pagamentos />} />
+        <Route path="/duvidas" element={<Faq />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

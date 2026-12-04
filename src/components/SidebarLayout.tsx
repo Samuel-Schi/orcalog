@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Suspense, useEffect, useState } from 'react';
 import Notificacoes from './Notificacoes';
 import { encerrarSessao } from '../lib/sessao';
@@ -9,6 +9,7 @@ const MOSTRAR_LANCAMENTO_OPCIONAL = true;
 
 const SidebarLayout = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [isClosed, setIsClosed] = useState(true);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
@@ -50,6 +51,18 @@ const SidebarLayout = () => {
     { to: '/pagamentos', icone: 'payments', texto: 'Pagamentos' }
   ];
 
+  // abre as duvidas no assunto da tela atual
+  const temaDaTela: Record<string, string> = {
+    '/importar-orcamento': 'envio',
+    '/novo-orcamento': 'envio',
+    '/lancar-orcamentos': 'fotos',
+    '/meus-envios': 'status',
+    '/romaneio': 'romaneio',
+    '/pagamentos': 'pagamento'
+  };
+  const tema = temaDaTela[location.pathname];
+  const linkDuvidas = tema ? `/duvidas?tema=${tema}` : '/duvidas';
+
   return (
     <div className="app-layout">
       <div className="mobile-topbar">
@@ -61,6 +74,9 @@ const SidebarLayout = () => {
           <span className="sb-marca-nome">Portal AT</span>
         </div>
         <div className="mobile-topbar-spacer" />
+        <NavLink to={linkDuvidas} className="btn-header-icon mobile-duvidas" aria-label="Dúvidas frequentes" title="Dúvidas frequentes">
+          <i className="material-icons">help_outline</i>
+        </NavLink>
       </div>
 
       {isMobileOpen && (
@@ -114,6 +130,15 @@ const SidebarLayout = () => {
         </nav>
 
         <div className="sidebar-footer">
+          <NavLink
+            to={linkDuvidas}
+            onClick={closeMobile}
+            title={isClosed ? 'Dúvidas frequentes' : undefined}
+            className={({ isActive }) => `nav-item nav-item-duvidas ${isActive ? 'active' : ''}`}
+          >
+            <i className="material-icons">help_outline</i>
+            <span>Dúvidas frequentes</span>
+          </NavLink>
           <Notificacoes />
           <div className="sb-usuario" title={usuario || undefined}>
             <span className="sb-avatar" aria-hidden="true">{iniciais}</span>

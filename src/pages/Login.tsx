@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { oracleApi, ORACLE_ENDPOINTS, parseMaybeJson } from '../lib/oracle';
 import { iniciarSessao } from '../lib/sessao';
+import { PERGUNTAS_ACESSO } from '../lib/faqAcesso';
 
 const toBase64 = (buffer: ArrayBuffer) => {
   const bytes = new Uint8Array(buffer);
@@ -37,24 +38,41 @@ export const estiloLogin = `
 .pat-intro { margin-top: auto; margin-bottom: auto; max-width: 340px; position: relative; z-index: 1; }
 .pat-intro h1 { font-size: 30px; font-weight: 500; line-height: 1.3; letter-spacing: -.5px; color: #fff; }
 .pat-dash { width: 40px; height: 2px; background: var(--gold); margin: 26px 0; }
-.pat-lead { font-size: 14px; line-height: 1.75; color: rgba(255,255,255,.62); }
+.pat-lead { font-size: 14px; line-height: 1.75; color: rgba(255,255,255,.62); text-wrap: pretty; }
 .pat-ghost { position: absolute; right: -0.06em; bottom: -0.2em; font-size: clamp(260px, 30vw, 460px); font-weight: 800; line-height: 1; letter-spacing: -.06em; color: transparent; -webkit-text-stroke: 1.5px rgba(255,255,255,.10); user-select: none; pointer-events: none; }
 .pat-formcol { display: flex; flex-direction: column; padding: 40px 56px; }
 .pat-top { text-align: right; font-size: 13px; color: var(--muted); }
 .pat-top button { color: var(--navy); font-weight: 600; margin-left: 6px; background: none; border: 0; cursor: pointer; font: inherit; font-weight: 600; padding: 0; }
 .pat-top button:hover { text-decoration: underline; }
 .pat-center { flex: 1; display: flex; align-items: center; justify-content: center; }
+.pat-center.pat-center--topo { align-items: flex-start; padding-top: max(24px, calc(50vh - 300px)); }
 .pat-form { width: 100%; max-width: 380px; text-align: left; }
 .pat-form h2 { font-size: 26px; font-weight: 600; letter-spacing: -.5px; color: var(--ink); }
 .pat-sub { margin-top: 6px; font-size: 14px; color: var(--muted); }
 .pat-field { margin-top: 26px; }
 .pat-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 500; margin-bottom: 9px; color: var(--ink); }
-.pat-forgot { font-size: 12.5px; font-weight: 500; color: var(--muted); text-decoration: none; }
-.pat-forgot:hover { color: var(--navy); text-decoration: underline; }
+.pat-forgot { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--muted); text-decoration: none; background: none; border: 0; padding: 0; cursor: pointer; }
+.pat-forgot:hover { color: var(--navy); text-decoration: underline; text-underline-offset: 3px; }
+.pat-forgot:focus-visible, .pat-ajuda-btn:focus-visible, .pat-ajuda-item summary:focus-visible { outline: 2px solid var(--navy); outline-offset: 3px; border-radius: 6px; }
+.pat-ajuda { margin-top: 16px; text-align: center; }
+.pat-ajuda-btn { background: none; border: 0; padding: 8px 6px; cursor: pointer; font: inherit; font-size: 13px; color: var(--muted); }
+.pat-ajuda-btn:hover { color: var(--navy); text-decoration: underline; }
+.pat-ajuda-lista { margin-top: 14px; text-align: left; border-top: 1px solid var(--line); }
+.pat-ajuda-item { border-bottom: 1px solid var(--line); }
+.pat-ajuda-item summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; padding: 11px 0; font-size: 13px; font-weight: 500; color: var(--ink); }
+.pat-ajuda-item summary::-webkit-details-marker { display: none; }
+.pat-ajuda-item summary::after { content: '+'; color: var(--muted); font-weight: 400; }
+.pat-ajuda-item[open] summary::after { content: '\\2212'; }
+.pat-ajuda-resp { padding: 0 0 12px; font-size: 13px; line-height: 1.6; color: #4a5470; }
+.pat-ajuda-resp p + p, .pat-ajuda-resp p + ol, .pat-ajuda-resp ol + p { margin-top: 6px; }
+.pat-ajuda-resp ul, .pat-ajuda-resp ol { padding-left: 18px; }
+.pat-ajuda-resp ul { list-style: disc; }
+.pat-ajuda-resp ol { list-style: decimal; }
+.pat-ajuda-resp b { color: var(--ink); font-weight: 600; }
 .pat-inputwrap { position: relative; }
 .pat-input { width: 100%; height: 52px; padding: 0 16px; font-size: 14px; color: var(--ink); background: var(--field); border: 1px solid transparent; border-radius: 10px; outline: none; transition: border-color .15s, background .15s, box-shadow .15s; }
 .pat-input--pw { padding-right: 52px; }
-.pat-input::placeholder { color: #a3abbf; }
+.pat-input::placeholder { color: #656e87; }
 .pat-input:hover { border-color: var(--line); }
 .pat-input:focus { background: #fff; border-color: var(--navy); box-shadow: 0 0 0 4px rgba(15,35,86,.08); }
 .pat-input.invalid { border-color: #c4314b; background: #fff; }
@@ -72,7 +90,7 @@ export const estiloLogin = `
 .pat-submit.is-loading { opacity: .75; cursor: progress; }
 .pat-submit:disabled { cursor: not-allowed; }
 .pat-signup { display: none; }
-.pat-footer { display: flex; justify-content: space-between; font-size: 12px; color: #9aa2b6; }
+.pat-footer { display: flex; justify-content: space-between; font-size: 12px; color: #656e87; }
 @media (max-width: 960px) {
   .pat-login { grid-template-columns: 1fr; }
   .pat-brand { min-height: 260px; padding: 32px 28px; }
@@ -82,7 +100,7 @@ export const estiloLogin = `
   .pat-ghost { font-size: 220px; }
   .pat-formcol { padding: 28px 24px 32px; }
   .pat-top { display: none; }
-  .pat-center { align-items: flex-start; padding: 8px 0 40px; }
+  .pat-center, .pat-center.pat-center--topo { align-items: flex-start; padding: 8px 0 40px; }
   .pat-signup { display: block; margin-top: 22px; text-align: center; font-size: 13px; color: var(--muted); }
   .pat-signup button { color: var(--navy); font-weight: 600; background: none; border: 0; cursor: pointer; font: inherit; font-weight: 600; padding: 0; }
   .pat-footer { flex-direction: column; gap: 4px; }
@@ -99,6 +117,10 @@ const Login = () => {
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // "Esqueceu a senha?" abre a ajuda ja na pergunta da senha
+  const [ajudaAberta, setAjudaAberta] = useState(false);
+  const [ajudaFoco, setAjudaFoco] = useState('');
+  const ajudaRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const userRef = useRef<HTMLInputElement>(null);
   const passRef = useRef<HTMLInputElement>(null);
@@ -231,7 +253,7 @@ const Login = () => {
           <button type="button" onClick={() => navigate('/cadastro')}>Criar acesso</button>
         </div>
 
-        <div className="pat-center">
+        <div className="pat-center pat-center--topo">
           <form className="pat-form" onSubmit={onSubmit} noValidate>
             <h2>Bem-vindo de volta</h2>
             <p className="pat-sub">Insira suas credenciais para acessar o painel.</p>
@@ -258,7 +280,18 @@ const Login = () => {
             <div className="pat-field">
               <label className="pat-label" htmlFor="pat-pass">
                 Senha
-                <a className="pat-forgot" href="#">Esqueceu a senha?</a>
+                <button
+                  type="button"
+                  className="pat-forgot"
+                  onClick={() => {
+                    setAjudaFoco('senha');
+                    setAjudaAberta(true);
+                    const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    window.setTimeout(() => ajudaRef.current?.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'nearest' }), 50);
+                  }}
+                >
+                  Esqueceu a senha?
+                </button>
               </label>
               <div className="pat-inputwrap">
                 <input
@@ -304,6 +337,28 @@ const Login = () => {
 
             <div className="pat-signup">
               Não possui cadastro? <button type="button" onClick={() => navigate('/cadastro')}>Criar acesso</button>
+            </div>
+
+            <div className="pat-ajuda" ref={ajudaRef}>
+              <button
+                type="button"
+                className="pat-ajuda-btn"
+                aria-expanded={ajudaAberta}
+                aria-controls="pat-ajuda-lista"
+                onClick={() => { setAjudaAberta((v) => !v); setAjudaFoco(''); }}
+              >
+                Problemas para entrar?
+              </button>
+              {ajudaAberta && (
+                <div className="pat-ajuda-lista" id="pat-ajuda-lista">
+                  {PERGUNTAS_ACESSO.map((p) => (
+                    <details key={`${p.id}-${ajudaFoco}`} className="pat-ajuda-item" open={ajudaFoco === p.id}>
+                      <summary>{p.pergunta}</summary>
+                      <div className="pat-ajuda-resp">{p.resposta}</div>
+                    </details>
+                  ))}
+                </div>
+              )}
             </div>
           </form>
         </div>
