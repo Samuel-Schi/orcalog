@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useEffect } from 'react';
 import { sessaoAtiva } from './lib/sessao';
+import { trilhaPendente } from './lib/trilha';
 import Login from './pages/Login';
 import SidebarLayout from './components/SidebarLayout';
 
@@ -34,7 +35,8 @@ const telas = {
   lancarOrcamentos: comRecarga(() => import('./pages/LancarOrcamentos')),
   romaneio: comRecarga(() => import('./pages/Romaneio')),
   pagamentos: comRecarga(() => import('./pages/Pagamentos')),
-  faq: comRecarga(() => import('./pages/Faq'))
+  faq: comRecarga(() => import('./pages/Faq')),
+  trilha: comRecarga(() => import('./pages/Trilha'))
 };
 const Cadastro = lazy(telas.cadastro);
 const NovoOrcamento = lazy(telas.novoOrcamento);
@@ -44,6 +46,7 @@ const LancarOrcamentos = lazy(telas.lancarOrcamentos);
 const Romaneio = lazy(telas.romaneio);
 const Pagamentos = lazy(telas.pagamentos);
 const Faq = lazy(telas.faq);
+const Trilha = lazy(telas.trilha);
 
 // Com o navegador ocioso, adianta o download das telas principais para a troca de menu ser imediata.
 let telasAdiantadas = false;
@@ -68,6 +71,8 @@ const adiantarTelas = () => {
 const RotaProtegida = () => {
   const location = useLocation();
   if (sessaoAtiva()) {
+    // Trilha de vídeos pendente (primeiro acesso): só a tela da trilha fica aberta.
+    if (trilhaPendente() && location.pathname !== '/trilha') return <Navigate to="/trilha" replace />;
     adiantarTelas();
     return <SidebarLayout />;
   }
@@ -97,6 +102,7 @@ const App = () => {
         <Route path="/romaneio" element={<Romaneio />} />
         <Route path="/pagamentos" element={<Pagamentos />} />
         <Route path="/duvidas" element={<Faq />} />
+        <Route path="/trilha" element={<Trilha />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

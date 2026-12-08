@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { oracleApi, ORACLE_ENDPOINTS, parseMaybeJson } from '../lib/oracle';
 import { iniciarSessao } from '../lib/sessao';
+import { buscarTrilha, gravarProgressoLocal } from '../lib/trilha';
 import { PERGUNTAS_ACESSO } from '../lib/faqAcesso';
 
 const toBase64 = (buffer: ArrayBuffer) => {
@@ -216,10 +217,14 @@ const Login = () => {
         localStorage.setItem('gat_user_email', String(first?.email ?? first?.EMAIL));
       }
       iniciarSessao();
-      navigate(destino, { replace: true });
+      // Primeiro acesso: a trilha de vídeos vem antes de tudo. Sem resposta do banco, segue normal.
+      const trilha = await buscarTrilha(usuarioResp);
+      if (trilha) gravarProgressoLocal(trilha);
+      const ir = trilha && !trilha.ok ? '/trilha' : destino;
+      navigate(ir, { replace: true });
       setTimeout(() => {
         if (window.location.pathname === '/login') {
-          window.location.assign(destino);
+          window.location.assign(ir);
         }
       }, 50);
     } catch (err) {

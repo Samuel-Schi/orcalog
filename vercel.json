@@ -52,6 +52,7 @@
     { "source": "/post_orcamento_final", "destination": "/api/netlify?__fn=post-orcamento-final" },
     { "source": "/get_envios", "destination": "/api/netlify?__fn=get-envios" },
     { "source": "/notificacoes_pa", "destination": "/api/netlify?__fn=notificacoes-pa" },
+    { "source": "/trilha_pa", "destination": "/api/netlify?__fn=trilha-pa" },
     { "source": "/.netlify/functions/:fn", "destination": "/api/netlify?__fn=:fn" },
     { "source": "/((?!assets/|api/).*)", "destination": "/index.html" }
   ]

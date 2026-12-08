@@ -1,7 +1,9 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Suspense, useEffect, useState } from 'react';
 import Notificacoes from './Notificacoes';
+import AssistenteChat from './AssistenteChat';
 import { encerrarSessao } from '../lib/sessao';
+import { trilhaPendente } from '../lib/trilha';
 
 // Lançamento manual (mesmo modelo da planilha) e Lançar Orçamentos ficam no grupo "Opcional";
 // a entrada principal continua sendo Importar Orçamento.
@@ -44,12 +46,16 @@ const SidebarLayout = () => {
     .join('')
     .toUpperCase() || 'AT';
 
-  const itensMenu = [
-    { to: '/importar-orcamento', icone: 'upload_file', texto: 'Importar Orçamento' },
-    { to: '/meus-envios', icone: 'list_alt', texto: 'Meus Envios' },
-    { to: '/romaneio', icone: 'print', texto: 'Romaneio' },
-    { to: '/pagamentos', icone: 'payments', texto: 'Pagamentos' }
-  ];
+  // Primeiro acesso: até concluir a trilha de vídeos, o menu mostra só ela.
+  const pendente = trilhaPendente();
+  const itensMenu = pendente
+    ? [{ to: '/trilha', icone: 'play_circle_outline', texto: 'Trilha de boas-vindas' }]
+    : [
+      { to: '/importar-orcamento', icone: 'upload_file', texto: 'Importar Orçamento' },
+      { to: '/meus-envios', icone: 'list_alt', texto: 'Meus Envios' },
+      { to: '/romaneio', icone: 'print', texto: 'Romaneio' },
+      { to: '/pagamentos', icone: 'payments', texto: 'Pagamentos' }
+    ];
 
   // abre as duvidas no assunto da tela atual
   const temaDaTela: Record<string, string> = {
@@ -74,9 +80,11 @@ const SidebarLayout = () => {
           <span className="sb-marca-nome">Portal AT</span>
         </div>
         <div className="mobile-topbar-spacer" />
-        <NavLink to={linkDuvidas} className="btn-header-icon mobile-duvidas" aria-label="Dúvidas frequentes" title="Dúvidas frequentes">
-          <i className="material-icons">help_outline</i>
-        </NavLink>
+        {!pendente && (
+          <NavLink to={linkDuvidas} className="btn-header-icon mobile-duvidas" aria-label="Dúvidas frequentes" title="Dúvidas frequentes">
+            <i className="material-icons">help_outline</i>
+          </NavLink>
+        )}
       </div>
 
       {isMobileOpen && (
@@ -114,7 +122,7 @@ const SidebarLayout = () => {
           ))}
 
           {/* Lancamento item a item: opcional; para esconder, mude MOSTRAR_LANCAMENTO_OPCIONAL para false. */}
-          {MOSTRAR_LANCAMENTO_OPCIONAL && (<>
+          {MOSTRAR_LANCAMENTO_OPCIONAL && !pendente && (<>
           <div className="nav-grupo-opcional" title="Opcional: lançamento item a item">
             <span>Opcional</span>
           </div>
@@ -130,6 +138,16 @@ const SidebarLayout = () => {
         </nav>
 
         <div className="sidebar-footer">
+          {!pendente && (<>
+          <NavLink
+            to="/trilha"
+            onClick={closeMobile}
+            title={isClosed ? 'Vídeos de ajuda' : undefined}
+            className={({ isActive }) => `nav-item nav-item-duvidas ${isActive ? 'active' : ''}`}
+          >
+            <i className="material-icons">play_circle_outline</i>
+            <span>Vídeos de ajuda</span>
+          </NavLink>
           <NavLink
             to={linkDuvidas}
             onClick={closeMobile}
@@ -140,6 +158,7 @@ const SidebarLayout = () => {
             <span>Dúvidas frequentes</span>
           </NavLink>
           <Notificacoes />
+          </>)}
           <div className="sb-usuario" title={usuario || undefined}>
             <span className="sb-avatar" aria-hidden="true">{iniciais}</span>
             <span className="sb-usuario-nome">{usuario || 'Usuário'}</span>
@@ -155,6 +174,7 @@ const SidebarLayout = () => {
           <Outlet />
         </Suspense>
       </main>
+      <AssistenteChat />
     </div>
   );
 };

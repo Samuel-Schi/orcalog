@@ -189,6 +189,12 @@
   status = 200
   force = true
 
+[[redirects]]
+  from = "/trilha_pa"
+  to = "/.netlify/functions/trilha-pa"
+  status = 200
+  force = true
+
 # Arquivo de /assets que nao existe mais (versao antiga) responde 404 em vez do index.html.
 [[redirects]]
   from = "/assets/*"

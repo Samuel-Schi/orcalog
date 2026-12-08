@@ -29,6 +29,7 @@ const FUNCOES: Record<string, () => Promise<Modulo>> = {
   'lancar-valores-orcamento': () => import('../netlify/functions/lancar-valores-orcamento.js'),
   'lote-posto': () => import('../netlify/functions/lote-posto.js'),
   'notificacoes-pa': () => import('../netlify/functions/notificacoes-pa.js'),
+  'trilha-pa': () => import('../netlify/functions/trilha-pa.js'),
   'post-envio-negociacao-resposta': () => import('../netlify/functions/post-envio-negociacao-resposta.js'),
   'post-orcamento-final': () => import('../netlify/functions/post-orcamento-final.js'),
   'register-posto': () => import('../netlify/functions/register-posto.js'),
