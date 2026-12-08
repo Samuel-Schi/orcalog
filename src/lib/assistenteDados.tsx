@@ -2,7 +2,17 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { normalizar } from './faqBase';
 import { oracleApi, ORACLE_ENDPOINTS, parseMaybeJson } from './oracle';
-import { etapaPagamento } from './pagamentosEtapas';
+
+type EtapaPagamento = 'aguardando' | 'validacao' | 'solicitado' | 'pago';
+
+/** Etapa do pagamento do protocolo (mesma regra da tela Pagamentos; EM_PAGAMENTO é o nome antigo de "solicitado"). */
+const etapaPagamento = (status?: string | null): EtapaPagamento => {
+  const s = String(status || '').trim().toUpperCase();
+  if (!s || s === 'AGUARDANDO_NOTA') return 'aguardando';
+  if (s === 'PAGAMENTO_SOLICITADO' || s === 'EM_PAGAMENTO') return 'solicitado';
+  if (s === 'PAGO') return 'pago';
+  return 'validacao';
+};
 
 // Assistente com os dados do próprio posto: status de um protocolo, o que falta fazer, propostas
 // e saldo a faturar. Usa as mesmas consultas das telas (Meus Envios e Pagamentos), só quando a
