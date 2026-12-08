@@ -11,6 +11,9 @@
     "build": "node ./node_modules/vite/bin/vite.js build",
     "preview": "vite preview",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "cf:build": "node ./node_modules/vite/bin/vite.js build --outDir dist-cloudflare --emptyOutDir && node scripts/cloudflare-headers.mjs dist-cloudflare",
+    "cf:dev": "npm run cf:build && npx --yes wrangler@4 dev",
+    "cf:deploy": "npm run typecheck && npm run cf:build && npx --yes wrangler@4 deploy",
     "prepare": "husky || true"
   },
   "dependencies": {

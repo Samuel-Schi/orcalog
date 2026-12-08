@@ -5,3 +5,7 @@
 .env.development
 node_modules
 dist
+# Cloudflare (wrangler)
+.dev.vars
+.wrangler
+dist-cloudflare

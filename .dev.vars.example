@@ -1,0 +1,17 @@
+# Segredos do Worker da Cloudflare para rodar local (npm run cf:dev).
+# Copie para .dev.vars (já no .gitignore) e preencha com os MESMOS valores da Vercel/Netlify.
+# Em produção, cada um vira secret:  npx wrangler@4 secret put NOME
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+SUPABASE_ORCAMENTOS_URL=
+SUPABASE_ORCAMENTOS_SERVICE_ROLE_KEY=
+GOOGLE_SERVICE_ACCOUNT_JSON_ENVIO=
+# Opcionais (o código tem valor padrão ou alternativa):
+# GOOGLE_SERVICE_ACCOUNT_EMAIL=
+# GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=
+# GOOGLE_DRIVE_PARENT_FOLDER_ID=
+# ORACLE_GET_PRODUTO_CODIGO_BARRAS_URL=
+# SUPABASE_ORCAMENTOS_TABLE=
+# SUPABASE_ORCAMENTOS_NEGOCIACOES_TABLE=
+# SUPABASE_ORCAMENTOS_DRAFT_TABLE=
+# SUPABASE_ORCAMENTOS_LANCAMENTO_DRAFT_TABLE=
