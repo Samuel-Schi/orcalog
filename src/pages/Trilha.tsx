@@ -8,7 +8,7 @@ import {
 import '../styles/trilha.css';
 
 // Trilha de vídeos: obrigatória no primeiro acesso (o portal só libera com 100%) e depois
-// fica aberta como "Vídeos de ajuda", ao lado das Dúvidas frequentes.
+// fica aberta em "Ajuda" (aba Vídeos, antes da aba Perguntas frequentes).
 const Trilha = () => {
   const navigate = useNavigate();
   const usuario = (localStorage.getItem('gat_user') || '').toUpperCase();
@@ -81,6 +81,7 @@ const Trilha = () => {
 
   return (
     <div className="view-section trilha-page">
+      {(!obrigatoria || concluida) && <AjudaAbas />}
       <div className="trilha-topo">
         <div>
           <h2 className="page-title trilha-titulo">{obrigatoria ? 'Trilha de boas-vindas' : 'Vídeos de ajuda'}</h2>
@@ -88,7 +89,6 @@ const Trilha = () => {
             ? 'Antes de usar o portal, assista aos vídeos do passo a passo. Seu progresso fica salvo.'
             : 'O passo a passo do portal em vídeos curtos, do cadastro ao pagamento.'}</p>
         </div>
-        {(!obrigatoria || concluida) && <AjudaAbas />}
       </div>
 
       {obrigatoria && concluida ? (
@@ -96,7 +96,7 @@ const Trilha = () => {
           <i className="material-icons" aria-hidden="true">check_circle</i>
           <div>
             <b>Trilha concluída. O portal está liberado.</b>
-            <span>Os vídeos continuam aqui, em Vídeos de ajuda, junto com as Dúvidas frequentes.</span>
+            <span>Os vídeos continuam aqui, em Ajuda no menu, junto com as Perguntas frequentes.</span>
           </div>
           <button type="button" className="trilha-botao" onClick={() => navigate('/importar-orcamento', { replace: true })}>Ir para o portal</button>
         </div>

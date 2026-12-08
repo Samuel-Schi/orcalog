@@ -63,12 +63,12 @@ const Faq = () => {
 
   return (
     <div className="view-section faq-page">
+      <AjudaAbas />
       <div className="faq-topo faq-topo-linha">
         <div>
           <h2 className="page-title faq-titulo">Dúvidas frequentes</h2>
           <p>Envio de orçamentos, análise, nota fiscal e romaneio.</p>
         </div>
-        <AjudaAbas />
       </div>
 
       <div className="faq-aviso">

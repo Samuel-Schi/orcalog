@@ -57,17 +57,8 @@ const SidebarLayout = () => {
       { to: '/pagamentos', icone: 'payments', texto: 'Pagamentos' }
     ];
 
-  // abre as duvidas no assunto da tela atual
-  const temaDaTela: Record<string, string> = {
-    '/importar-orcamento': 'envio',
-    '/novo-orcamento': 'envio',
-    '/lancar-orcamentos': 'fotos',
-    '/meus-envios': 'status',
-    '/romaneio': 'romaneio',
-    '/pagamentos': 'pagamento'
-  };
-  const tema = temaDaTela[location.pathname];
-  const linkDuvidas = tema ? `/duvidas?tema=${tema}` : '/duvidas';
+  // Ajuda = uma entrada só (vídeos e perguntas frequentes, em abas)
+  const naAjuda = location.pathname === '/trilha' || location.pathname === '/duvidas';
 
   return (
     <div className="app-layout">
@@ -81,7 +72,7 @@ const SidebarLayout = () => {
         </div>
         <div className="mobile-topbar-spacer" />
         {!pendente && (
-          <NavLink to={linkDuvidas} className="btn-header-icon mobile-duvidas" aria-label="Dúvidas frequentes" title="Dúvidas frequentes">
+          <NavLink to="/trilha" className="btn-header-icon mobile-duvidas" aria-label="Ajuda" title="Ajuda: vídeos e perguntas frequentes">
             <i className="material-icons">help_outline</i>
           </NavLink>
         )}
@@ -142,20 +133,11 @@ const SidebarLayout = () => {
           <NavLink
             to="/trilha"
             onClick={closeMobile}
-            title={isClosed ? 'Vídeos de ajuda' : undefined}
-            className={({ isActive }) => `nav-item nav-item-duvidas ${isActive ? 'active' : ''}`}
-          >
-            <i className="material-icons">play_circle_outline</i>
-            <span>Vídeos de ajuda</span>
-          </NavLink>
-          <NavLink
-            to={linkDuvidas}
-            onClick={closeMobile}
-            title={isClosed ? 'Dúvidas frequentes' : undefined}
-            className={({ isActive }) => `nav-item nav-item-duvidas ${isActive ? 'active' : ''}`}
+            title={isClosed ? 'Ajuda: vídeos e perguntas frequentes' : undefined}
+            className={() => `nav-item nav-item-duvidas ${naAjuda ? 'active' : ''}`}
           >
             <i className="material-icons">help_outline</i>
-            <span>Dúvidas frequentes</span>
+            <span>Ajuda</span>
           </NavLink>
           <Notificacoes />
           </>)}

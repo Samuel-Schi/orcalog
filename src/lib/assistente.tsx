@@ -394,7 +394,7 @@ const EXTRAS: Entrada[] = [
     termos: 'video videos trilha tutorial treinamento aula menus sumiram',
     resposta: (
       <>
-        <p>Em <Link to="/trilha">Vídeos de ajuda</Link>, no rodapé do menu, ao lado das Dúvidas frequentes. São vídeos curtos do passo a passo: cadastro, planilha, envio, negociação, romaneio e nota fiscal.</p>
+        <p>Em <Link to="/trilha">Ajuda</Link>, no rodapé do menu: a primeira aba é Vídeos e a segunda, Perguntas frequentes. São vídeos curtos do passo a passo: cadastro, planilha, envio, negociação, romaneio e nota fiscal.</p>
         <p>No primeiro acesso, os vídeos são obrigatórios: os outros menus só aparecem depois de concluir todos.</p>
       </>
     )

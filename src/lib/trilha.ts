@@ -16,12 +16,12 @@ export const ETAPAS: EtapaTrilha[] = [
     objetivo: 'Fazer o primeiro cadastro do posto e entrar no Portal AT.',
     videos: [
       {
-        codigo: 'ET1-V01', titulo: 'Cadastro no Portal AT', url: drive('1pzpkVlR6TPP05-HXp-ZkobWleTIKDTjN'),
+        codigo: 'ET1-V01', titulo: 'Cadastro no Portal AT', url: drive('1LtQ8tjEqZia8V6VwyMBqEGr_NL-K2sW2'),
         descricao: 'Passo a passo do cadastro inicial do posto no Portal AT.',
         passos: ['Abra o link oficial do Portal AT no navegador.', 'Preencha os dados do posto.', 'Confirme o cadastro para liberar o acesso.']
       },
       {
-        codigo: 'ET1-V02', titulo: 'Acesso ao Portal AT', url: drive('1LtQ8tjEqZia8V6VwyMBqEGr_NL-K2sW2'),
+        codigo: 'ET1-V02', titulo: 'Acesso ao Portal AT', url: drive('1pzpkVlR6TPP05-HXp-ZkobWleTIKDTjN'),
         descricao: 'Como entrar, conhecer a tela inicial e os menus do portal.',
         passos: ['Informe a chave de acesso e a senha na tela de login.', 'Confira se os dados do posto estão corretos.', 'Use o menu para chegar aos orçamentos.']
       }
@@ -38,13 +38,13 @@ export const ETAPAS: EtapaTrilha[] = [
         passos: ['Baixe o modelo atualizado da planilha.', 'Preencha os campos obrigatórios sem mudar as colunas.', 'Salve no formato original antes de enviar.']
       },
       {
-        codigo: 'ET2-V02', titulo: 'Envio de orçamento, parte 1', url: drive('1yKDKXVhjW7LYqk6jAQS3AQ0yy3vqJ75j'),
-        descricao: 'Como anexar e enviar o orçamento pelo Portal AT.',
+        codigo: 'ET2-V02', titulo: 'Envio de orçamento com avaria estética', url: drive('1yKDKXVhjW7LYqk6jAQS3AQ0yy3vqJ75j'),
+        descricao: 'Envio do orçamento quando o produto tem avaria estética (com as fotos da avaria).',
         passos: ['Abra Importar Orçamento.', 'Envie a planilha preenchida e confira os itens.', 'Envie o lote e acompanhe o protocolo.']
       },
       {
-        codigo: 'ET2-V03', titulo: 'Envio de orçamento, parte 2', url: drive('1BNoQ8wJktWMP5xLKiX5_alIBGr6TxFXl'),
-        descricao: 'Continuação do envio, com a conferência final.',
+        codigo: 'ET2-V03', titulo: 'Envio de orçamento sem avaria estética', url: drive('1BNoQ8wJktWMP5xLKiX5_alIBGr6TxFXl'),
+        descricao: 'Envio do orçamento quando o produto não tem avaria estética.',
         passos: ['Revise o orçamento antes de confirmar.', 'Confira se os anexos e os campos obrigatórios foram aceitos.', 'Finalize o lote em Meus Envios para ir à análise.']
       }
     ]
