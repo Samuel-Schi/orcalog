@@ -31,6 +31,19 @@ export const rotuloRetificacao = (motivo?: string | null) => {
   return 'Retificado';
 };
 
+/**
+ * Status final do orçamento para o relatório: Aprovado, Reprovado, Devolução, Sem reoperação, Retificado
+ * ou "Em análise" enquanto o AT não decidiu.
+ */
+export const statusFinalItem = (item: ItemResultado & { retificacao?: { motivo?: string | null } | null }) => {
+  const decisao = String(item.statusText || '').trim().toUpperCase();
+  if (decisao === 'APROVADO') return 'Aprovado';
+  if (decisao === 'REPROVADO' || decisao === 'RECUSADO') return 'Reprovado';
+  if (decisao === 'DEVOLUCAO') return 'Devolução';
+  if (decisao === 'RETIFICADO') return rotuloRetificacao(item.retificacao?.motivo);
+  return 'Em análise';
+};
+
 export const valorAceito =(negociacao: NegociacaoResultado): number | null => {
   // Uma contraproposta enviada ainda nao representa um acordo fechado.
   const status = String(negociacao.status || '').trim().toUpperCase();

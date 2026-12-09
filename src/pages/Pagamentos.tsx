@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { oracleApi, ORACLE_ENDPOINTS } from '../lib/oracle';
 import { enviarArquivoEmPartes } from '../lib/evidenciasDrive';
+import { aceitaNota, baixarHistoricoPagamentos, dataBr, ETAPAS, etapaPagamento, linhasHistorico, ultimoPagamento, type EtapaPagamento, type NotaPaga } from '../lib/pagamentosEtapas';
 import '../styles/pagamentos.css';
 
 // Até 3 MB vai numa chamada só; acima disso, em partes. Limite da nota: 20 MB.
@@ -15,10 +16,10 @@ type Pagamento = {
   valor_pagamento?: number; nota_fiscal_numero?: string; kirk_numero?: string;
   produto_aprovado?: number; servico_aprovado?: number; produto_faturado?: number; servico_faturado?: number;
   produto_saldo?: number; servico_saldo?: number; possui_nota_sem_valor?: boolean;
-  notas_fiscais?: Array<{tipo?: string; valor?: number; numero?: string; nome?: string; url?: string; pasta_id?: string; pasta_url?: string}>;
+  notas_fiscais?: Array<NotaPaga & {valor?: number; nome?: string; url?: string; pasta_id?: string; pasta_url?: string}>;
 };
 type UploadResponse = { folderId?: string; folderLink?: string; files?: Array<{ id?: string }> };
-const labels: Record<string, string> = { AGUARDANDO_NOTA: 'Aguardando nota', NOTA_ENVIADA: 'Nota enviada', EM_VALIDACAO: 'Em validação', EM_PAGAMENTO: 'Em pagamento', PAGO: 'Pago' };
+const labels: Record<string, string> = { AGUARDANDO_NOTA: 'Aguardando nota', NOTA_ENVIADA: 'Nota enviada', EM_VALIDACAO: 'Em validação', EM_PAGAMENTO: 'Em pagamento', PAGAMENTO_SOLICITADO: 'Pagamento solicitado', PAGO: 'Pago' };
 const money = (value: number | undefined) => Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const enviado = (p: Pagamento) => Number(p.produto_faturado || 0) + Number(p.servico_faturado || 0);
 const pendente = (p: Pagamento) => Math.max(0, Number((Number(p.total_protocolo || 0) - enviado(p)).toFixed(2)));
@@ -53,6 +54,8 @@ export default function Pagamentos() {
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<Pagamento | null>(null);
   const [busca, setBusca] = useState('');
+  // null = a tela escolhe a primeira etapa com protocolo (normalmente "Aguardando nota").
+  const [abaEscolhida, setAbaEscolhida] = useState<EtapaPagamento | null>(null);
   const [valor, setValor] = useState('');
   const [tipoNota, setTipoNota] = useState<'PRODUTO' | 'SERVICO'>('PRODUTO');
   const [numero, setNumero] = useState('');
@@ -148,17 +151,32 @@ export default function Pagamentos() {
     } catch (error) { setAviso({ tipo: 'error', texto: mensagem(error) }); }
     finally { sendingRef.current = false; setEnviando(false); }
   };
-  const filtrados = pagamentos.filter((p) => (p.protocolo + ' ' + (p.descricao || '') + ' ' + (p.serial || '')).toLowerCase().includes(busca.toLowerCase()));
-  const qtdAguardando = pagamentos.filter((p) => !p.pagamento_status || p.pagamento_status === 'AGUARDANDO_NOTA').length;
-  const qtdEmAndamento = pagamentos.filter((p) => ['NOTA_ENVIADA', 'EM_VALIDACAO', 'EM_PAGAMENTO'].includes(p.pagamento_status || '')).length;
-  const qtdPago = pagamentos.filter((p) => p.pagamento_status === 'PAGO').length;
+  const contagem = ETAPAS.reduce((mapa, etapa) => ({ ...mapa, [etapa.id]: pagamentos.filter((p) => etapaPagamento(p.pagamento_status) === etapa.id).length }), {} as Record<EtapaPagamento, number>);
+  const aba: EtapaPagamento = abaEscolhida ?? ETAPAS.find((etapa) => contagem[etapa.id] > 0)?.id ?? 'aguardando';
+  const etapaAtual = ETAPAS.find((etapa) => etapa.id === aba)!;
+  const comNota = aceitaNota(aba);
+  const filtrados = pagamentos.filter((p) => etapaPagamento(p.pagamento_status) === aba
+    && (p.protocolo + ' ' + (p.descricao || '') + ' ' + (p.serial || '')).toLowerCase().includes(busca.toLowerCase()));
   const saldoTotal = pagamentos.reduce((soma, p) => soma + pendente(p), 0);
-  const badgeClasse = (status?: string) =>
-    status === 'PAGO' ? ' paid' : status === 'NOTA_ENVIADA' || status === 'EM_VALIDACAO' || status === 'EM_PAGAMENTO' ? ' sent' : '';
+  const historico = linhasHistorico(pagamentos);
+  const badgeClasse = (status?: string) => {
+    const etapa = etapaPagamento(status);
+    return etapa === 'pago' ? ' paid' : etapa === 'aguardando' ? '' : ' sent';
+  };
   const saldoTipo = selected ? Number((tipoNota === 'PRODUTO' ? selected.produto_saldo : selected.servico_saldo) || 0) : 0;
   const fecharSelecao = () => {
     if (enviando) return;
     setSelected(null); setArquivo(null); setValor(''); uploadedRef.current = null;
+  };
+  const trocarAba = (etapa: EtapaPagamento) => {
+    if (enviando) return;
+    setAbaEscolhida(etapa);
+    if (selected && etapaPagamento(selected.pagamento_status) !== etapa) fecharSelecao();
+  };
+  const baixarHistorico = async () => {
+    if (!historico.length) { setAviso({ tipo: 'error', texto: 'Ainda não há pagamento realizado para baixar.' }); return; }
+    try { await baixarHistoricoPagamentos(historico); }
+    catch { setAviso({ tipo: 'error', texto: 'Não foi possível gerar a planilha. Tente novamente.' }); }
   };
   return (
     <div className="view-section pagamentos-page">
@@ -167,21 +185,34 @@ export default function Pagamentos() {
           <h2 className="page-title pg-titulo">Pagamentos</h2>
           <p>Escolha um protocolo finalizado e envie a nota fiscal para receber.</p>
         </div>
-        <button className="pg-btn" type="button" disabled={loading || enviando} onClick={() => void carregar()}>
-          <i className={`material-icons${loading ? ' pg-girando' : ''}`}>refresh</i>
-          {loading ? 'Atualizando...' : 'Atualizar'}
-        </button>
+        <div className="pg-acoes">
+          <button className="pg-btn" type="button" disabled={loading} onClick={() => void baixarHistorico()}
+            title="Planilha com valor e data de cada pagamento já realizado">
+            <i className="material-icons" aria-hidden="true">download</i>
+            Histórico de pagamentos
+          </button>
+          <button className="pg-btn" type="button" disabled={loading || enviando} onClick={() => void carregar()}>
+            <i className={`material-icons${loading ? ' pg-girando' : ''}`}>refresh</i>
+            {loading ? 'Atualizando...' : 'Atualizar'}
+          </button>
+        </div>
       </header>
 
-      {!loading && pagamentos.length > 0 && (
-        <div className="pg-resumo">
-          <span><strong>{pagamentos.length}</strong> protocolo{pagamentos.length === 1 ? '' : 's'}</span>
-          <span className={qtdAguardando ? 'pg-resumo-atencao' : undefined}><strong>{qtdAguardando}</strong> aguardando nota</span>
-          <span><strong>{qtdEmAndamento}</strong> em análise ou pagamento</span>
-          <span><strong>{qtdPago}</strong> pago{qtdPago === 1 ? '' : 's'}</span>
-          <span className="pg-resumo-total">Saldo a faturar <strong>{money(saldoTotal)}</strong></span>
+      <div className="pg-abas-linha">
+        <div className="pg-abas" role="tablist" aria-label="Etapas do pagamento">
+          {ETAPAS.map((etapa) => (
+            <button key={etapa.id} type="button" role="tab" aria-selected={aba === etapa.id} disabled={enviando}
+              className={'pg-aba' + (etapa.id === 'aguardando' && contagem.aguardando > 0 ? ' atencao' : '')}
+              onClick={() => trocarAba(etapa.id)}>
+              {etapa.rotulo}
+              <span className="pg-aba-qtd">{loading ? '–' : contagem[etapa.id]}</span>
+            </button>
+          ))}
         </div>
-      )}
+        {!loading && pagamentos.length > 0 && (
+          <span className="pg-resumo-total">Saldo a faturar <strong>{money(saldoTotal)}</strong></span>
+        )}
+      </div>
 
       {loadError && (
         <div className="pg-notice error" role="alert">
@@ -200,27 +231,33 @@ export default function Pagamentos() {
         </div>
       )}
 
-      <div className="pg-layout">
-        <section className="pg-panel" aria-label="Orçamentos finalizados">
+      <div className={'pg-layout' + (comNota ? '' : ' pg-layout-cheio')}>
+        <section className="pg-panel" role="tabpanel" aria-label={etapaAtual.rotulo}>
           <div className="pg-panel-heading">
-            <h3>Seus protocolos <span className="pg-count">{filtrados.length}</span></h3>
+            <h3>{etapaAtual.rotulo} <span className="pg-count">{filtrados.length}</span></h3>
             <div className="pg-search">
               <i className="material-icons" aria-hidden="true">search</i>
               <input type="search" aria-label="Buscar protocolo" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Protocolo, produto ou serial" />
             </div>
           </div>
           <div className="pg-table-wrap"><table className="pg-table">
-            <thead><tr><th>Protocolo</th><th className="pg-num">Total aprovado</th><th>Nota fiscal</th><th className="pg-num">Saldo pendente</th><th>Situação</th><th aria-label="Ação" /></tr></thead>
+            <thead><tr>
+              <th>Protocolo</th><th className="pg-num">Total aprovado</th><th>Nota fiscal</th>
+              {aba === 'pago' ? <th>Pago em</th> : <th className="pg-num">Saldo pendente</th>}
+              {aba === 'solicitado' || aba === 'pago' ? <th>Chamado Kirk</th> : <th>Situação</th>}
+              {comNota && <th aria-label="Ação" />}
+            </tr></thead>
             <tbody>
               {loading ? (
                 <tr><td colSpan={6} className="pg-empty" role="status"><span className="pg-spinner" aria-hidden="true" /> Carregando protocolos...</td></tr>
               ) : filtrados.length === 0 ? (
-                <tr><td colSpan={6} className="pg-empty">{busca ? 'Nenhum protocolo corresponde à busca.' : 'Os protocolos finalizados aparecem aqui quando a análise terminar.'}</td></tr>
+                <tr><td colSpan={6} className="pg-empty">{busca ? 'Nenhum protocolo desta etapa corresponde à busca.' : pagamentos.length ? etapaAtual.vazio : 'Os protocolos finalizados aparecem aqui quando a análise terminar.'}</td></tr>
               ) : filtrados.map((p) => {
                 const ativo = selected?.protocolo === p.protocolo;
                 const saldo = pendente(p);
+                const pagoEm = ultimoPagamento(p);
                 return (
-                <tr key={p.protocolo} className={ativo ? 'is-selected' : ''} onClick={() => selecionar(p)}>
+                <tr key={p.protocolo} className={(ativo ? 'is-selected' : '') + (comNota ? '' : ' pg-sem-acao')} onClick={() => { if (comNota) selecionar(p); }}>
                   <td>
                     <strong className="pg-protocolo">{p.protocolo}</strong>
                     <span className="pg-desc" title={p.descricao || ''}>{p.descricao || p.cod_gemco || 'Produto sem descrição'}</span>
@@ -231,16 +268,26 @@ export default function Pagamentos() {
                     {p.nota_fiscal_numero ? <><strong>Nº {p.nota_fiscal_numero}</strong><small>{money(p.valor_pagamento)}</small></> : <small>Não enviada</small>}
                     {pastaLink(p) && <a href={pastaLink(p)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Ver notas</a>}
                   </td>
-                  <td className="pg-num">
-                    <strong className={saldo > 0 ? 'pg-saldo-aberto' : 'pg-saldo-zerado'}>{money(saldo)}</strong>
-                    <small>{enviado(p) > 0 ? 'Enviado ' + money(enviado(p)) : 'Nada enviado'}</small>
-                  </td>
-                  <td><span className={'pg-badge' + badgeClasse(p.pagamento_status)}>{labels[p.pagamento_status || 'AGUARDANDO_NOTA'] || p.pagamento_status}</span></td>
-                  <td>
-                    <button type="button" className="pg-select" disabled={enviando} aria-pressed={ativo} onClick={(e) => { e.stopPropagation(); selecionar(p); }}>
-                      {ativo ? 'Selecionado' : 'Enviar nota'}
-                    </button>
-                  </td>
+                  {aba === 'pago' ? (
+                    <td><strong>{dataBr(pagoEm) || 'Sem data'}</strong><small>{money(enviado(p))} pago</small></td>
+                  ) : (
+                    <td className="pg-num">
+                      <strong className={saldo > 0 ? 'pg-saldo-aberto' : 'pg-saldo-zerado'}>{money(saldo)}</strong>
+                      <small>{enviado(p) > 0 ? 'Enviado ' + money(enviado(p)) : 'Nada enviado'}</small>
+                    </td>
+                  )}
+                  {aba === 'solicitado' || aba === 'pago' ? (
+                    <td>{p.kirk_numero ? <strong>{p.kirk_numero}</strong> : <small>Não informado</small>}</td>
+                  ) : (
+                    <td><span className={'pg-badge' + badgeClasse(p.pagamento_status)}>{labels[p.pagamento_status || 'AGUARDANDO_NOTA'] || p.pagamento_status}</span></td>
+                  )}
+                  {comNota && (
+                    <td>
+                      <button type="button" className="pg-select" disabled={enviando} aria-pressed={ativo} onClick={(e) => { e.stopPropagation(); selecionar(p); }}>
+                        {ativo ? 'Selecionado' : 'Enviar nota'}
+                      </button>
+                    </td>
+                  )}
                 </tr>
                 );
               })}
@@ -248,7 +295,7 @@ export default function Pagamentos() {
           </table></div>
         </section>
 
-        <form className="pg-panel pg-form" ref={formRef} onSubmit={(event) => { event.preventDefault(); void enviar(); }}>
+        {comNota && <form className="pg-panel pg-form" ref={formRef} onSubmit={(event) => { event.preventDefault(); void enviar(); }}>
           <div className="pg-panel-heading">
             <h3>Nota fiscal</h3>
             {selected && (
@@ -318,7 +365,7 @@ export default function Pagamentos() {
               <p>Clique em um protocolo da lista para enviar a nota fiscal dele.</p>
             </div>
           )}
-        </form>
+        </form>}
       </div>
     </div>
   );

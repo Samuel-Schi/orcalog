@@ -4,6 +4,7 @@ import { getStatusLabel, isLoteFinalizado } from '../lib/statusMap';
 import AcaoLotePosto from '../components/AcaoLotePosto';
 import { resultadoItem, rotuloRetificacao, valorFinalItem, valorAceito } from '../lib/resultadoOrcamento';
 import { oracleApi, ORACLE_ENDPOINTS, parseMaybeJson } from '../lib/oracle';
+import { baixarRelatorioEnvios, dataHoraAprovacao, linhasRelatorio } from '../lib/relatorioEnvios';
 
 type ItemEnvio = {
   envioRecebido?: boolean;
@@ -24,6 +25,7 @@ type ItemEnvio = {
   statusText?: string | null;
   retificacao?: { motivo: string; responsavel: string; data: string; original?: { total_orcamento?: number } } | null;
   criadoEm?: string;
+  aprovadoEm?: string | null;
   totalOrcamento?: number;
   valPecas?: number;
   valAcess?: number;
@@ -52,6 +54,7 @@ type StatusSupabaseRow = {
   retificacao?: ItemEnvio['retificacao'];
   id?: number | string | null;
   status_text?: string | null;
+  aprovado_em?: string | null;
   total_orcamento?: number | string | null;
   oracle_item_id?: number | string | null;
   protocolo?: string | null;
@@ -86,6 +89,7 @@ const estiloMeusEnvios = `
 .me-page { --me-borda: #e5e7eb; --me-texto: #1f2937; --me-muted: #6b7280; --me-fundo: #f9fafb; --me-azul: var(--azul-escuro, #0056b3); }
 .me-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .me-titulo { margin: 0 !important; padding: 0 !important; border: 0 !important; }
+.me-acoes-topo { display: flex; gap: 8px; flex-wrap: wrap; }
 .me-subtitulo { margin: 3px 0 0; font-size: .88rem; color: var(--me-muted); }
 
 .me-btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid var(--me-borda); border-radius: 6px; background: #fff; color: var(--me-texto); font: inherit; font-size: .84rem; font-weight: 500; cursor: pointer; white-space: nowrap; }
@@ -416,6 +420,7 @@ const MeusEnvios = () => {
           dbId: atual?.oracle_item_id != null ? Number(atual.oracle_item_id) : item.dbId,
           status: Number(atual?.status ?? item.status ?? 0),
           statusText: atual?.status_text,
+          aprovadoEm: atual?.aprovado_em ?? null,
           negociacaoAplicada: atual?.negociacao_aplicada,
           retificacao: atual?.retificacao,
           supabaseId: atual?.id != null ? String(atual.id) : undefined,
@@ -481,6 +486,17 @@ const MeusEnvios = () => {
   }, [filtroTexto, grupos, totalItensByProtocolo]);
 
   const filtrados = gruposPorAba[aba];
+
+  // Relatório de todos os envios (as duas abas, sem o filtro da busca).
+  const [erroRelatorio, setErroRelatorio] = useState('');
+  const baixarRelatorio = async () => {
+    setErroRelatorio('');
+    try {
+      await baixarRelatorioEnvios(linhasRelatorio(items, (item) => valorFinalItem(item, negociacoesByProtocolo[normalizeProtocolKey(item.protocolo)])));
+    } catch {
+      setErroRelatorio('Não foi possível gerar o relatório. Tente novamente.');
+    }
+  };
   const outraAba = aba === 'andamento' ? 'finalizados' : 'andamento';
 
   // Link direto para um protocolo (?protocolo=): abre a aba onde ele esta.
@@ -627,11 +643,19 @@ const MeusEnvios = () => {
           <h2 className="page-title me-titulo">Meus Envios</h2>
           <p className="me-subtitulo">Acompanhe seus lotes, responda negociações e finalize o que estiver pronto.</p>
         </div>
-        <button className="me-btn" type="button" onClick={() => void carregar()} disabled={isLoading}>
-          <i className={`material-icons${isLoading ? ' me-girando' : ''}`}>refresh</i>
-          {isLoading ? 'Atualizando...' : 'Atualizar'}
-        </button>
+        <div className="me-acoes-topo">
+          <button className="me-btn" type="button" disabled={isLoading || items.length === 0} onClick={() => void baixarRelatorio()}
+            title="Planilha com todos os produtos: linha, status final e data da aprovação">
+            <i className="material-icons" aria-hidden="true">download</i>
+            Baixar relatório
+          </button>
+          <button className="me-btn" type="button" onClick={() => void carregar()} disabled={isLoading}>
+            <i className={`material-icons${isLoading ? ' me-girando' : ''}`}>refresh</i>
+            {isLoading ? 'Atualizando...' : 'Atualizar'}
+          </button>
+        </div>
       </div>
+      {erroRelatorio && <div className="me-erro" role="alert"><i className="material-icons" aria-hidden="true">error_outline</i><span>{erroRelatorio}</span></div>}
 
       <div className="me-busca">
         <i className="material-icons" aria-hidden="true">search</i>
@@ -1006,6 +1030,7 @@ const MeusEnvios = () => {
                         <th className="me-num">Total informado</th>
                         <th className="me-num">Valor final aprovado</th>
                         <th>Resultado</th>
+                        <th>Aprovado em</th>
                         <th>Status</th>
                       </tr>
                     </thead>
@@ -1058,6 +1083,7 @@ const MeusEnvios = () => {
                               </div>
                             )}
                           </td>
+                          <td>{dataHoraAprovacao(item.aprovadoEm) || '-'}</td>
                           <td className="me-status-item">{item.statusText === 'CANCELADO_POSTO' ? 'Cancelado pelo posto — editar para relançar' : getStatusLabel(item.status)}</td>
                         </tr>
                         );
