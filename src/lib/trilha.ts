@@ -4,7 +4,8 @@ import { oracleApi, parseMaybeJson } from './oracle';
 // Banco: oracle/trilha_pa.sql (colunas TRILHA_OK / TRILHA_VIDEOS na tabela de usuarios).
 // Video sem link fica "Em gravacao" e nao conta para os 100%.
 
-export type VideoTrilha = { codigo: string; titulo: string; descricao: string; url: string; passos: string[] };
+/** duracao: segundos do vídeo (lidos do MP4 no Drive em 15/12/2026). Vídeo novo: informe a duração. */
+export type VideoTrilha = { codigo: string; titulo: string; descricao: string; url: string; passos: string[]; duracao?: number };
 export type EtapaTrilha = { id: number; titulo: string; objetivo: string; videos: VideoTrilha[] };
 
 const drive = (id: string) => `https://drive.google.com/file/d/${id}/view`;
@@ -16,12 +17,12 @@ export const ETAPAS: EtapaTrilha[] = [
     objetivo: 'Fazer o primeiro cadastro do posto e entrar no Portal AT.',
     videos: [
       {
-        codigo: 'ET1-V01', titulo: 'Cadastro no Portal AT', url: drive('1LtQ8tjEqZia8V6VwyMBqEGr_NL-K2sW2'),
+        codigo: 'ET1-V01', titulo: 'Cadastro no Portal AT', url: drive('1LtQ8tjEqZia8V6VwyMBqEGr_NL-K2sW2'), duracao: 87,
         descricao: 'Passo a passo do cadastro inicial do posto no Portal AT.',
         passos: ['Abra o link oficial do Portal AT no navegador.', 'Preencha os dados do posto.', 'Confirme o cadastro para liberar o acesso.']
       },
       {
-        codigo: 'ET1-V02', titulo: 'Acesso ao Portal AT', url: drive('1pzpkVlR6TPP05-HXp-ZkobWleTIKDTjN'),
+        codigo: 'ET1-V02', titulo: 'Acesso ao Portal AT', url: drive('1pzpkVlR6TPP05-HXp-ZkobWleTIKDTjN'), duracao: 12,
         descricao: 'Como entrar, conhecer a tela inicial e os menus do portal.',
         passos: ['Informe a chave de acesso e a senha na tela de login.', 'Confira se os dados do posto estão corretos.', 'Use o menu para chegar aos orçamentos.']
       }
@@ -38,12 +39,12 @@ export const ETAPAS: EtapaTrilha[] = [
         passos: ['Baixe o modelo atualizado da planilha.', 'Preencha os campos obrigatórios sem mudar as colunas.', 'Salve no formato original antes de enviar.']
       },
       {
-        codigo: 'ET2-V02', titulo: 'Envio de orçamento com avaria estética', url: drive('1yKDKXVhjW7LYqk6jAQS3AQ0yy3vqJ75j'),
+        codigo: 'ET2-V02', titulo: 'Envio de orçamento com avaria estética', url: drive('1yKDKXVhjW7LYqk6jAQS3AQ0yy3vqJ75j'), duracao: 103,
         descricao: 'Envio do orçamento quando o produto tem avaria estética (com as fotos da avaria).',
         passos: ['Abra Importar Orçamento.', 'Envie a planilha preenchida e confira os itens.', 'Envie o lote e acompanhe o protocolo.']
       },
       {
-        codigo: 'ET2-V03', titulo: 'Envio de orçamento sem avaria estética', url: drive('1BNoQ8wJktWMP5xLKiX5_alIBGr6TxFXl'),
+        codigo: 'ET2-V03', titulo: 'Envio de orçamento sem avaria estética', url: drive('1BNoQ8wJktWMP5xLKiX5_alIBGr6TxFXl'), duracao: 96,
         descricao: 'Envio do orçamento quando o produto não tem avaria estética.',
         passos: ['Revise o orçamento antes de confirmar.', 'Confira se os anexos e os campos obrigatórios foram aceitos.', 'Finalize o lote em Meus Envios para ir à análise.']
       }
@@ -55,12 +56,12 @@ export const ETAPAS: EtapaTrilha[] = [
     objetivo: 'Acompanhar a análise, responder propostas e ver o resultado.',
     videos: [
       {
-        codigo: 'ET3-V01', titulo: 'Negociação dos produtos', url: drive('1BZ8wOr2Sd_wePPp0zSVrRpFV9VTfZZNo'),
+        codigo: 'ET3-V01', titulo: 'Negociação dos produtos', url: drive('1BZ8wOr2Sd_wePPp0zSVrRpFV9VTfZZNo'), duracao: 80,
         descricao: 'Como funciona a negociação de valores pelo portal.',
         passos: ['Abra o orçamento em negociação em Meus Envios.', 'Confira itens, valores e a observação do AT.', 'Aceite, faça contraproposta ou recuse.']
       },
       {
-        codigo: 'ET3-V02', titulo: 'Retorno do orçamento', url: drive('1RixXI3w5vmI10EYuW2AZeAY1zgJwrppE'),
+        codigo: 'ET3-V02', titulo: 'Retorno do orçamento', url: drive('1RixXI3w5vmI10EYuW2AZeAY1zgJwrppE'), duracao: 39,
         descricao: 'Como consultar o resultado da análise.',
         passos: ['Encontre o orçamento com retorno.', 'Confira os itens e os valores aprovados.', 'Siga para o romaneio de retorno.']
       }
@@ -72,7 +73,7 @@ export const ETAPAS: EtapaTrilha[] = [
     objetivo: 'Gerar e imprimir o romaneio que acompanha os produtos.',
     videos: [
       {
-        codigo: 'ET4-V01', titulo: 'Impressão do romaneio de retorno', url: drive('1L6A8GnnasYzblgigitELtcwl3G-Tu4rF'),
+        codigo: 'ET4-V01', titulo: 'Impressão do romaneio de retorno', url: drive('1L6A8GnnasYzblgigitELtcwl3G-Tu4rF'), duracao: 43,
         descricao: 'Como localizar, gerar e imprimir o romaneio sem erros.',
         passos: ['Abra Romaneio e encontre o lote.', 'Gere a prévia e imprima.', 'Confira itens e quantidades antes do envio.']
       }
@@ -84,7 +85,7 @@ export const ETAPAS: EtapaTrilha[] = [
     objetivo: 'Enviar as notas de produto e de serviço e acompanhar o pagamento.',
     videos: [
       {
-        codigo: 'ET5-V01', titulo: 'Envio e acompanhamento das notas fiscais', url: drive('1vHy-0BBFCwlk3M5dS308kxZDaZUFDoa6'),
+        codigo: 'ET5-V01', titulo: 'Envio e acompanhamento das notas fiscais', url: drive('1vHy-0BBFCwlk3M5dS308kxZDaZUFDoa6'), duracao: 103,
         descricao: 'Como anexar as notas de produto e de serviço e acompanhar o pagamento.',
         passos: ['Separe as notas de produto e de serviço.', 'Envie cada nota no protocolo certo, em Pagamentos.', 'Acompanhe a situação até o pagamento.']
       }
@@ -96,8 +97,20 @@ export const ETAPAS: EtapaTrilha[] = [
 export const VIDEOS_OBRIGATORIOS = ETAPAS.flatMap((e) => e.videos.filter((v) => v.url));
 const CODIGOS_OBRIGATORIOS = new Set(VIDEOS_OBRIGATORIOS.map((v) => v.codigo));
 
-/** Tempo mínimo com o vídeo aberto antes de liberar "Concluí este vídeo". */
+/** Vídeo sem duração cadastrada: tempo mínimo padrão antes de liberar "Concluí este vídeo". */
 export const SEGUNDOS_MINIMOS = 40;
+/** O botão libera esta quantidade de segundos antes do fim do vídeo. */
+export const FOLGA_FIM_SEGUNDOS = 20;
+
+/**
+ * Tempo com o vídeo aberto antes de liberar "Concluí este vídeo": a duração menos 20 s
+ * (o Drive não avisa quando o vídeo termina). Vídeo com menos de 40 s espera pelo menos a metade.
+ */
+export const segundosMinimos = (video: Pick<VideoTrilha, 'duracao'>) => {
+  if (!video.duracao || video.duracao <= 0) return SEGUNDOS_MINIMOS;
+  const duracao = Math.ceil(video.duracao);
+  return Math.max(duracao - FOLGA_FIM_SEGUNDOS, Math.ceil(duracao / 2));
+};
 
 /** Link do Drive ou do YouTube no formato que abre dentro da página. */
 export const linkIncorporado = (url: string) => {

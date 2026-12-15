@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import AjudaAbas from '../components/AjudaAbas';
 import {
   buscarTrilha, ETAPAS, gravarProgressoLocal, lerProgressoLocal, linkIncorporado, percentual, salvarTrilha,
-  SEGUNDOS_MINIMOS, trilhaCompleta, VIDEOS_OBRIGATORIOS, videoLiberado, type VideoTrilha
+  segundosMinimos, trilhaCompleta, VIDEOS_OBRIGATORIOS, videoLiberado, type VideoTrilha
 } from '../lib/trilha';
 import '../styles/trilha.css';
 
@@ -18,7 +18,8 @@ const Trilha = () => {
   const [concluida, setConcluida] = useState(() => !inicial || inicial.ok);
   const [vistos, setVistos] = useState<Set<string>>(() => new Set(inicial?.vistos ?? []));
   const [atual, setAtual] = useState<string>(() => primeiroPendente(new Set(inicial?.vistos ?? [])));
-  const [restante, setRestante] = useState(SEGUNDOS_MINIMOS);
+  const [restante, setRestante] = useState(() =>
+    segundosMinimos(VIDEOS_OBRIGATORIOS.find((v) => v.codigo === primeiroPendente(new Set(inicial?.vistos ?? []))) ?? {}));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -40,13 +41,14 @@ const Trilha = () => {
   const video = ETAPAS.flatMap((e) => e.videos).find((v) => v.codigo === atual) ?? VIDEOS_OBRIGATORIOS[0];
   const jaVisto = vistos.has(video.codigo);
 
-  // Tempo mínimo com o vídeo aberto antes de marcar como visto (só na primeira vez).
+  // Tempo com o vídeo aberto antes de marcar como visto (só na primeira vez): até 20 s antes do fim do vídeo.
+  const espera = segundosMinimos(video);
   useEffect(() => {
-    setRestante(SEGUNDOS_MINIMOS);
+    setRestante(espera);
     if (jaVisto || !video.url) return;
     const t = window.setInterval(() => setRestante((s) => (s > 0 ? s - 1 : 0)), 1000);
     return () => window.clearInterval(t);
-  }, [video.codigo, video.url, jaVisto]);
+  }, [video.codigo, video.url, jaVisto, espera]);
 
   const pct = percentual(vistos);
   const feitos = VIDEOS_OBRIGATORIOS.filter((v) => vistos.has(v.codigo)).length;
