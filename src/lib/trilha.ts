@@ -4,7 +4,11 @@ import { oracleApi, parseMaybeJson } from './oracle';
 // Banco: oracle/trilha_pa.sql (colunas TRILHA_OK / TRILHA_VIDEOS na tabela de usuarios).
 // Video sem link fica "Em gravacao" e nao conta para os 100%.
 
-/** duracao: segundos do vídeo (lidos do MP4 no Drive em 15/12/2026). Vídeo novo: informe a duração. */
+/**
+ * duracao: segundos do vídeo. Vídeo sem duração espera SEGUNDOS_MINIMOS.
+ * 16/12/2026: vídeos regravados (pasta "Trilha do Portal AT") ainda sem duração, porque
+ * o Drive só abre para o domínio Magalu; informar quando ficarem públicos pelo link.
+ */
 export type VideoTrilha = { codigo: string; titulo: string; descricao: string; url: string; passos: string[]; duracao?: number };
 export type EtapaTrilha = { id: number; titulo: string; objetivo: string; videos: VideoTrilha[] };
 
@@ -22,7 +26,7 @@ export const ETAPAS: EtapaTrilha[] = [
         passos: ['Abra o link oficial do Portal AT no navegador.', 'Preencha os dados do posto.', 'Confirme o cadastro para liberar o acesso.']
       },
       {
-        codigo: 'ET1-V02', titulo: 'Acesso ao Portal AT', url: drive('1pzpkVlR6TPP05-HXp-ZkobWleTIKDTjN'), duracao: 12,
+        codigo: 'ET1-V02', titulo: 'Acesso ao Portal AT', url: drive('13oR9gJg1s6ajY9QdkhREVE1rQX9L38oS'),
         descricao: 'Como entrar, conhecer a tela inicial e os menus do portal.',
         passos: ['Informe a chave de acesso e a senha na tela de login.', 'Confira se os dados do posto estão corretos.', 'Use o menu para chegar aos orçamentos.']
       }
@@ -34,17 +38,17 @@ export const ETAPAS: EtapaTrilha[] = [
     objetivo: 'Preencher a planilha padrão e enviar o orçamento pelo portal.',
     videos: [
       {
-        codigo: 'ET2-V01', titulo: 'Preenchimento da planilha padrão', url: '',
-        descricao: 'Como preencher cada coluna obrigatória da planilha de orçamento.',
+        codigo: 'ET2-V01', titulo: 'Preenchimento da planilha (orçamento e garantia)', url: drive('1pXACQHO19QXTeKF7MCZTwMrcKBRwgE4c'),
+        descricao: 'Como preencher cada coluna obrigatória da planilha, no lançamento de orçamento e de garantia.',
         passos: ['Baixe o modelo atualizado da planilha.', 'Preencha os campos obrigatórios sem mudar as colunas.', 'Salve no formato original antes de enviar.']
       },
       {
-        codigo: 'ET2-V02', titulo: 'Envio de orçamento com avaria estética', url: drive('1yKDKXVhjW7LYqk6jAQS3AQ0yy3vqJ75j'), duracao: 103,
+        codigo: 'ET2-V02', titulo: 'Envio de orçamento com avaria estética', url: drive('1AMA-wAD52e8CayUf6KjSwUTI54YEuO0K'),
         descricao: 'Envio do orçamento quando o produto tem avaria estética (com as fotos da avaria).',
         passos: ['Abra Importar Orçamento.', 'Envie a planilha preenchida e confira os itens.', 'Envie o lote e acompanhe o protocolo.']
       },
       {
-        codigo: 'ET2-V03', titulo: 'Envio de orçamento sem avaria estética', url: drive('1BNoQ8wJktWMP5xLKiX5_alIBGr6TxFXl'), duracao: 96,
+        codigo: 'ET2-V03', titulo: 'Envio de orçamento sem avaria estética', url: drive('1Ps564ZUTrjo3BQ7ZsnhnfZ_PtChlwFCY'),
         descricao: 'Envio do orçamento quando o produto não tem avaria estética.',
         passos: ['Revise o orçamento antes de confirmar.', 'Confira se os anexos e os campos obrigatórios foram aceitos.', 'Finalize o lote em Meus Envios para ir à análise.']
       }
@@ -56,12 +60,12 @@ export const ETAPAS: EtapaTrilha[] = [
     objetivo: 'Acompanhar a análise, responder propostas e ver o resultado.',
     videos: [
       {
-        codigo: 'ET3-V01', titulo: 'Negociação dos produtos', url: drive('1BZ8wOr2Sd_wePPp0zSVrRpFV9VTfZZNo'), duracao: 80,
+        codigo: 'ET3-V01', titulo: 'Negociação dos produtos', url: drive('1JELeCgcCgmjtXq_3WHAT6u3Q_gislBEg'),
         descricao: 'Como funciona a negociação de valores pelo portal.',
         passos: ['Abra o orçamento em negociação em Meus Envios.', 'Confira itens, valores e a observação do AT.', 'Aceite, faça contraproposta ou recuse.']
       },
       {
-        codigo: 'ET3-V02', titulo: 'Retorno do orçamento', url: drive('1RixXI3w5vmI10EYuW2AZeAY1zgJwrppE'), duracao: 39,
+        codigo: 'ET3-V02', titulo: 'Retorno do orçamento', url: drive('1rXRvcqodWD7X6kZDRIx2BbK6FvagvZx6'),
         descricao: 'Como consultar o resultado da análise.',
         passos: ['Encontre o orçamento com retorno.', 'Confira os itens e os valores aprovados.', 'Siga para o romaneio de retorno.']
       }
@@ -73,7 +77,7 @@ export const ETAPAS: EtapaTrilha[] = [
     objetivo: 'Gerar e imprimir o romaneio que acompanha os produtos.',
     videos: [
       {
-        codigo: 'ET4-V01', titulo: 'Impressão do romaneio de retorno', url: drive('1L6A8GnnasYzblgigitELtcwl3G-Tu4rF'), duracao: 43,
+        codigo: 'ET4-V01', titulo: 'Impressão do romaneio de retorno', url: drive('18o7Mo-7Mx73b4ZghPw6Xvs7_QyRw7ycA'),
         descricao: 'Como localizar, gerar e imprimir o romaneio sem erros.',
         passos: ['Abra Romaneio e encontre o lote.', 'Gere a prévia e imprima.', 'Confira itens e quantidades antes do envio.']
       }
@@ -85,7 +89,7 @@ export const ETAPAS: EtapaTrilha[] = [
     objetivo: 'Enviar as notas de produto e de serviço e acompanhar o pagamento.',
     videos: [
       {
-        codigo: 'ET5-V01', titulo: 'Envio e acompanhamento das notas fiscais', url: drive('1vHy-0BBFCwlk3M5dS308kxZDaZUFDoa6'), duracao: 103,
+        codigo: 'ET5-V01', titulo: 'Envio e acompanhamento das notas fiscais', url: drive('1Z2GoVzl_PovqFdRmdDI9ulbdX8Pou7rT'),
         descricao: 'Como anexar as notas de produto e de serviço e acompanhar o pagamento.',
         passos: ['Separe as notas de produto e de serviço.', 'Envie cada nota no protocolo certo, em Pagamentos.', 'Acompanhe a situação até o pagamento.']
       }
